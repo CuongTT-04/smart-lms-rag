@@ -121,7 +121,9 @@ def generate_answer(*, question, mode, contexts, exercise, config, history=None,
         if (exc.code, remote) in errors:
             raise DocumentError(*errors[(exc.code, remote)]) from exc
         if exc.code == 400:
-            if history is not None or tutoring is not None:
+            if remote == 'INVALID_REQUEST':
+                raise DocumentError('INVALID_REQUEST', 'Yêu cầu không phù hợp với chính sách trợ lý.', 400) from exc
+            if (history is not None or tutoring is not None) and remote in (None, 'UNSUPPORTED_FIELDS'):
                 raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Gateway chưa hỗ trợ context nhiều lượt hoặc cấu hình chưa khớp.', 503) from exc
             raise DocumentError('INVALID_REQUEST', 'Yêu cầu không phù hợp với chính sách trợ lý.', 400) from exc
         raise DocumentError('GENERATION_UNAVAILABLE', 'Dịch vụ AI chưa sẵn sàng. Vui lòng thử lại.', 503) from exc

@@ -4,7 +4,7 @@ import CustomSelect from './CustomSelect'
 import { listClassrooms } from '../services/course.service'
 import '../classrooms.css'
 
-const searchable = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase()
+const searchable = (value) => String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd')
 
 export default function TeacherClassrooms({ courses, onOpen }) {
   const [rooms, setRooms] = useState([])

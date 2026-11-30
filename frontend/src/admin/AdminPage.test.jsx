@@ -211,8 +211,26 @@ it('validates manual institution creation inline, including HTTPS and required l
   expect(screen.getByText('Vui lòng nhập đường dẫn nguồn bắt đầu bằng https://.')).toBeVisible()
   expect(writeAdmin).not.toHaveBeenCalled()
   fireEvent.change(screen.getByLabelText('Đường dẫn nguồn HTTPS'), { target: { value: 'https://example.edu.vn' } })
+  await userEvent.type(screen.getByLabelText('Tên viết tắt (phân cách bằng dấu phẩy)'), 'ĐH Kiểm thử, ĐHKT')
+  expect(screen.getByLabelText('Tên viết tắt (phân cách bằng dấu phẩy)')).toHaveValue('ĐH Kiểm thử, ĐHKT')
   await userEvent.click(screen.getByRole('checkbox', { name: 'Đại học', exact: true }))
   writeAdmin.mockResolvedValue({})
   await userEvent.click(submit)
-  expect(writeAdmin).toHaveBeenCalledWith('institutions/', expect.objectContaining({ code: 'school-test', levels: ['UNIVERSITY'], campus: '', external_code: '' }), 'POST')
+  expect(writeAdmin).toHaveBeenCalledWith('institutions/', expect.objectContaining({ code: 'school-test', aliases: ['ĐH Kiểm thử', 'ĐHKT'], levels: ['UNIVERSITY'], campus: '', external_code: '' }), 'POST')
+})
+it('keeps active admin workspace visible when background capabilities refresh fails', async () => {
+  let capabilityCalls = 0
+  adminRequest.mockImplementation(async path => {
+    if (path === 'capabilities/') {
+      capabilityCalls += 1
+      if (capabilityCalls === 1) return { user_id: user.id, capabilities: { accounts: true } }
+      throw { status: 502 }
+    }
+    return { results: [], count: 0 }
+  })
+  const view = render(<NavigationProvider owner={user.id}><AdminPage user={user} onLogout={vi.fn()} /></NavigationProvider>)
+  await within(view.container).findByRole('button', { name: 'Tài khoản', exact: true })
+  act(() => { window.dispatchEvent(new Event('focus')) })
+  expect(await within(view.container).findByRole('alert')).toHaveTextContent('Chưa làm mới được quyền quản trị mới nhất')
+  expect(within(view.container).getByRole('button', { name: 'Tài khoản', exact: true })).toBeVisible()
 })

@@ -18,7 +18,7 @@ title Smart LMS - Full product class diagram
 legend left
   Blue / <<W2>>: prioritize in W2; not evidence of implementation.
   FK labels identify foreign keys; nullable relations use 0..1.
-  PK = id: UUID. Money = Decimal, never Float.
+  PK = id: UUID.
   State fields are closed values listed in notes, not arbitrary strings.
   Relations do not prescribe ON DELETE CASCADE.
 endlegend
@@ -79,9 +79,6 @@ class AccessPolicy <<W2>> {
   - id: UUID <<PK>>
   - courseId: UUID <<FK, unique>>
   - visibility: Visibility
-  - accessType: AccessType
-  - price: Decimal
-  - currency: String
   - joinCodeHash: String?
   - joinPasswordHash: String?
   - updatedAt: DateTime
@@ -177,10 +174,6 @@ package "Core enumerations" {
   enum EnrollmentStatus {
     ACTIVE
     REVOKED
-  }
-  enum AccessType {
-    FREE
-    PAID
   }
   enum Visibility {
     PUBLIC
@@ -388,74 +381,6 @@ class CheckpointAttempt {
 }
 !endif
 !ifndef W2_ONLY
-package "05 Orders, payments and refunds" {
-class Order {
-  - id: UUID <<PK>>
-  - buyerId: UUID <<FK>>
-  - totalAmount: Decimal
-  - currency: String
-  - status: OrderStatus
-  - createdAt: DateTime
-  - expiresAt: DateTime
-  - paidAt: DateTime?
-}
-class OrderItem {
-  - id: UUID <<PK>>
-  - orderId: UUID <<FK>>
-  - courseId: UUID <<FK>>
-  - courseTitleSnapshot: String
-  - sellerId: UUID <<FK>>
-  - unitPriceSnapshot: Decimal
-}
-class PaymentTransaction {
-  - id: UUID <<PK>>
-  - orderId: UUID <<FK>>
-  - provider: String
-  - providerTransactionId: String?
-  - idempotencyKey: String <<unique>>
-  - amount: Decimal
-  - currency: String
-  - status: PaymentStatus
-  - paidAt: DateTime?
-  - verifiedAt: DateTime?
-  - createdAt: DateTime
-}
-class PaymentEvent {
-  - id: UUID <<PK>>
-  - paymentTransactionId: UUID <<FK>>
-  - provider: String
-  - providerEventId: String
-  - payloadDigest: String
-  - verifiedAt: DateTime?
-  - processedAt: DateTime?
-  - status: String
-  - receivedAt: DateTime
-}
-class EnrollmentGrant {
-  - id: UUID <<PK>>
-  - enrollmentId: UUID <<FK>>
-  - orderItemId: UUID? <<FK>>
-  - grantedById: UUID? <<FK>>
-  - grantType: String
-  - grantedAt: DateTime
-  - revokedAt: DateTime?
-}
-class Refund {
-  - id: UUID <<PK>>
-  - paymentTransactionId: UUID <<FK>>
-  - orderItemId: UUID <<FK>>
-  - provider: String
-  - providerRefundId: String?
-  - idempotencyKey: String <<unique>>
-  - amount: Decimal
-  - status: RefundStatus
-  - requestedById: UUID <<FK>>
-  - requestedAt: DateTime
-  - confirmedAt: DateTime?
-}
-}
-!endif
-!ifndef W2_ONLY
 package "06 RAG and AI assistants (W3 onward)" {
 class DocumentChunk {
   - id: UUID <<PK>>
@@ -594,29 +519,6 @@ package "Additional enumerations" {
     READY_TO_RETRY
     PASSED
   }
-  enum OrderStatus {
-    PENDING
-    PAID
-    FAILED
-    CANCELLED
-    EXPIRED
-    PARTIALLY_REFUNDED
-    REFUNDED
-  }
-  enum PaymentStatus {
-    PENDING
-    SUCCEEDED
-    FAILED
-    CANCELLED
-    EXPIRED
-    PARTIALLY_REFUNDED
-    REFUNDED
-  }
-  enum RefundStatus {
-    PENDING
-    CONFIRMED
-    FAILED
-  }
   enum MessageRole {
     USER
     ASSISTANT
@@ -669,9 +571,7 @@ note bottom of AccessPolicy
   Course is the course/class permission boundary used in SRS.
   No separate Classroom/cohort is defined in the current requirements.
   Course teacherId must identify an authorized teacher.
-  Visibility/accessType/price live here only; no duplicate Course price.
-  FREE implies price = 0; PAID implies price > 0.
-  W2: teacher grants enrollment; self-join/payment come later.
+  Visibility and admission requirements are managed by the course owner.
   Join code/password are hashed; never sent in public course metadata.
 end note
 note bottom of Enrollment
@@ -797,43 +697,6 @@ note bottom of VideoProgress
   Media access is authorized; progress persists after reload/restart.
   A version with recorded activity is immutable; changes create a new version.
   No automatic completion from client playback position alone.
-end note
-
-User "1" -- "0..*" Order : buyerId
-Order "1" -- "1..*" OrderItem : orderId
-Course "1" -- "0..*" OrderItem : courseId
-User "1" -- "0..*" OrderItem : sellerId
-Order "1" -- "0..*" PaymentTransaction : orderId
-PaymentTransaction "1" -- "0..*" PaymentEvent : paymentTransactionId
-Enrollment "1" -- "0..*" EnrollmentGrant : enrollmentId
-OrderItem "0..1" -- "0..*" EnrollmentGrant : orderItemId
-User "0..1" -- "0..*" EnrollmentGrant : grantedById
-PaymentTransaction "1" -- "0..*" Refund : paymentTransactionId
-OrderItem "1" -- "0..*" Refund : orderItemId
-User "1" -- "0..*" Refund : requestedById
-note bottom of PaymentTransaction
-  UNIQUE(provider, providerTransactionId) when non-null.
-  PaymentEvent: UNIQUE(provider, providerEventId).
-  Multiple retry transactions may exist; settle one order exactly once.
-  Verify signature, order, currency and expected amount server-side.
-  Redirect success/client data never grants paid access.
-  Order total = sum of server-side price snapshots; use Decimal.
-  sellerId freezes the payee for historical revenue even if ownership changes.
-end note
-note bottom of EnrollmentGrant
-  grantType: MANUAL / FREE_JOIN / PURCHASE.
-  PURCHASE requires verified payment and matching user/course order item.
-  UNIQUE(orderItemId) for non-null purchase grants.
-  Refund revokes the corresponding grant; other valid grants remain.
-  Enrollment is ACTIVE only while at least one eligible grant is valid.
-  W2 can store manual status first; migrate to grant tracking for payments.
-end note
-note bottom of Refund
-  OrderItem must belong to the payment's order.
-  Confirmed refunds cannot exceed the settled item/transaction amount.
-  UNIQUE(provider, providerRefundId) when non-null; provider matches payment.
-  Full item refund revokes its purchase grant; partial refund follows policy.
-  Preserve historical grades/submissions. Revenue = settled minus confirmed refunds.
 end note
 
 DocumentVersion "1" -- "0..*" DocumentChunk : documentVersionId

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, Search, UserMinus, UsersRound, X } from 'lucide-react'
 import { courseErrorMessage, listClassroomEnrollments, revokeClassroomEnrollment } from '../services/course.service'
+import { useOverlayLayer } from '../utils/overlayManager'
 import UserAvatar from './UserAvatar'
 
 const STATES = { ACTIVE: 'Đang học', COMPLETED: 'Đã hoàn thành', WITHDRAWN: 'Đã thu hồi' }
@@ -70,23 +72,21 @@ function RosterRecords({ course, room, status, onMembersChanged }) {
 }
 
 function WithdrawConfirmation({ record, room, pending, onCancel, onConfirm }) {
+  const layer = useRef(null)
   const dialog = useRef(null)
-  useEffect(() => {
-    const previous = document.activeElement
-    dialog.current.querySelector('button').focus()
-    return () => { if (previous?.isConnected) previous.focus() }
-  }, [])
-  function keyDown(event) {
-    if (event.key === 'Escape' && !pending) onCancel()
-    if (event.key !== 'Tab') return
-    const buttons = [...dialog.current.querySelectorAll('button:not(:disabled)')]
-    if (!buttons.length) { event.preventDefault(); return }
-    if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons.at(-1).focus() }
-    else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0].focus() }
-  }
-  return <div className="modal-layer"><section ref={dialog} className="form-modal" role="dialog" aria-modal="true" aria-labelledby="withdraw-title" aria-describedby="withdraw-description" onKeyDown={keyDown}>
+  useOverlayLayer({
+    elementRef: layer,
+    trapRef: dialog,
+    lockScroll: true,
+    inertMode: 'siblings',
+    onEscape: onCancel,
+    canEscape: !pending,
+    focusSelector: 'button:not(:disabled)',
+    initialFocusSelector: 'button',
+  })
+  return createPortal(<div ref={layer} className="modal-layer" onClick={(event) => { if (event.target === event.currentTarget && !pending) onCancel() }}><section ref={dialog} className="form-modal" role="dialog" aria-modal="true" aria-labelledby="withdraw-title" aria-describedby="withdraw-description">
     <h2 id="withdraw-title">Thu hồi ghi danh ở lớp?</h2>
     <p id="withdraw-description"><strong>{record.student.full_name || record.student.username}</strong> sẽ bị thu hồi ghi danh tại <strong>{room.name}</strong>. Các lớp khác không bị thu hồi. Nếu đây là lớp cuối cùng còn hiệu lực, quyền vào khóa học cũng bị thu hồi.</p>
     <div className="modal-actions"><button type="button" className="outline-button" disabled={pending} onClick={onCancel}><X size={17} /> Hủy</button><button type="button" className="solid-button" disabled={pending} onClick={onConfirm}>{pending ? <LoaderCircle className="spin" size={17} /> : <UserMinus size={17} />} Xác nhận thu hồi</button></div>
-  </section></div>
+  </section></div>, document.body)
 }

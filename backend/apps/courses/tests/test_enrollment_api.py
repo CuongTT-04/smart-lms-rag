@@ -40,7 +40,6 @@ class EnrollmentAPITests(TestCase):
 
     def test_default_class_and_policy_and_unique_code(self):
         self.assertEqual(len(self.classroom.class_code), 12)
-        self.assertEqual(self.course.access_policy.access_type, "FREE")
         self.assertFalse(self.course.access_policy.require_approval)
         with self.assertRaises(IntegrityError), transaction.atomic():
             Classroom.objects.create(course=self.course, name="Duplicate", class_code=self.classroom.class_code)
@@ -106,7 +105,7 @@ class EnrollmentAPITests(TestCase):
         self.assertEqual(self.review(request_id).status_code, 400)
         self.assertEqual(self.join().status_code, 201)
 
-    def test_closed_unpublished_and_paid_courses_rejected(self):
+    def test_closed_and_unpublished_courses_rejected(self):
         for state in ["DRAFT", "ARCHIVED"]:
             self.course.status = state
             self.course.save()
@@ -116,18 +115,16 @@ class EnrollmentAPITests(TestCase):
         self.classroom.is_join_enabled = False
         self.classroom.save()
         self.assertEqual(self.join().status_code, 400)
-        self.classroom.is_join_enabled = True
-        self.classroom.save()
-        policy = self.course.access_policy
-        policy.access_type = "PAID"
-        policy.price = 100
-        policy.save()
-        self.assertEqual(self.join().status_code, 400)
         self.assertFalse(Enrollment.objects.exists())
 
     def test_owner_unavailable_rejects_join(self):
         self.course.memberships.filter(role="OWNER").update(status="SUSPENDED")
         self.assertEqual(self.join().status_code, 400)
+
+    def test_missing_course_policy_keeps_classroom_closed(self):
+        self.course.access_policy.delete()
+        self.assertEqual(self.join().status_code, 400)
+        self.assertFalse(Enrollment.objects.exists())
 
     def test_invalid_codes_extra_fields_and_wrong_roles(self):
         for payload in [{}, {"class_code": "bad"}, {"class_code": "FFFFFFFFFFFF"}, {"class_code": self.classroom.class_code, "student_id": str(self.second_student.pk)}]:
@@ -143,6 +140,8 @@ class EnrollmentAPITests(TestCase):
         response = self.teacher.patch(url, {"require_approval": True}, format="json")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertTrue(response.json()["require_approval"])
+        self.assertNotIn("price", response.json())
+        self.assertNotIn("access_type", response.json())
         for payload in [{}, {"price": 100}, {"access_type": "PAID"}, {"require_class_code": False}]:
             self.assertEqual(self.teacher.patch(url, payload, format="json").status_code, 400)
         classrooms = reverse("courses:classrooms", args=[self.course.pk])

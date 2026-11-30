@@ -17,7 +17,7 @@ def identifier(value):
     except (ValueError,TypeError,AttributeError) as exc:raise unavailable() from exc
 
 
-def resolve_scope(user,course_id,classroom_id=None,session_id=None,document_ids=None,mode='qa',preview=False):
+def resolve_scope(user,course_id,classroom_id=None,session_id=None,document_ids=None,mode='qa',preview=False,*,strict_document_ids=True):
     if mode not in ('qa','hint') or type(preview) is not bool:
         raise DocumentError('INVALID_SCOPE','Unsupported retrieval mode.',400)
     try:course=Course.objects.get(pk=identifier(course_id))
@@ -50,8 +50,12 @@ def resolve_scope(user,course_id,classroom_id=None,session_id=None,document_ids=
     for document in query:
         if document.session:
             try:require_session_access(user,document.session,course)
-            except DocumentError:continue
-            if document.session.is_draft and not preview:continue
+            except DocumentError:
+                if document_ids is not None and strict_document_ids:raise unavailable()
+                continue
+            if document.session.is_draft and not preview:
+                if document_ids is not None and strict_document_ids:raise unavailable()
+                continue
         version=document.published_version if document.is_published else None
         if preview:
             # No implicit arbitrary "latest" version: explicit active source or published source only.
@@ -63,6 +67,8 @@ def resolve_scope(user,course_id,classroom_id=None,session_id=None,document_ids=
         if (version and version.document_id==document.pk and not version.removed_at
                 and version.status in ('EXTRACTED','READY')):
             allowed.append(str(version.pk))
+        elif document_ids is not None and strict_document_ids:
+            raise unavailable()
     return RetrievalScope(str(user.pk),str(course.pk),str(classroom.pk) if classroom else None,
         str(session.pk) if session else None,document_ids,tuple(sorted(allowed)),mode,preview)
 

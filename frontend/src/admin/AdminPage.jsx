@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Activity, Building2, ChevronRight, CircleUserRound, LayoutDashboard, LogOut, Menu, ShieldCheck, Sun, UsersRound, X } from 'lucide-react'
 import { useHistoryState } from '../hooks/useHistoryState'
+import { useOverlayLayer } from '../utils/overlayManager'
 import HeaderProfile from '../components/HeaderProfile'
 import ProfileEditor from '../components/ProfileEditor'
 import { authErrorMessage } from '../services/auth.service'
@@ -21,45 +22,39 @@ export default function AdminPage({ user, onLogout, onUserUpdated, onSessionExpi
   const sidebar = useRef(null)
   const menuButton = useRef(null)
   const main = useRef(null)
+  const restoreFocusRef = useRef(true)
+  useOverlayLayer({
+    active: mobile,
+    elementRef: sidebar,
+    trapRef: sidebar,
+    lockScroll: true,
+    inertMode: 'target',
+    inertTarget: () => main.current,
+    onEscape: () => setMobile(false),
+    focusSelector: 'a[href], button:not(:disabled)',
+    filterVisible: true,
+    initialFocusSelector: 'button',
+    restoreFocusRef,
+  })
   useEffect(() => {
     if (!mobile) return
+    restoreFocusRef.current = true
     const media = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 760px)') : null
-    const content = main.current
-    const opener = menuButton.current
-    const previousOverflow = document.body.style.overflow
-    let restoreFocus = true
-    document.body.style.overflow = 'hidden'
-    content.inert = true
-    sidebar.current.querySelector('button')?.focus()
-    function keyboard(event) {
-      if (event.key === 'Escape') { event.preventDefault(); setMobile(false) }
-      if (event.key !== 'Tab') return
-      const controls = [...sidebar.current.querySelectorAll('a[href],button:not(:disabled)')].filter(node => node.getClientRects().length)
-      const first = controls[0], last = controls.at(-1)
-      if (!first) return
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
-    }
     function viewportChange(event) {
       if (!event.matches) {
-        restoreFocus = false
+        restoreFocusRef.current = false
         setMobile(false)
       }
     }
-    document.addEventListener('keydown', keyboard)
     if (media?.addEventListener) media.addEventListener('change', viewportChange)
     else media?.addListener?.(viewportChange)
     return () => {
-      document.body.style.overflow = previousOverflow
-      content.inert = false
-      document.removeEventListener('keydown', keyboard)
       if (media?.removeEventListener) media.removeEventListener('change', viewportChange)
       else media?.removeListener?.(viewportChange)
-      if (restoreFocus) opener?.focus()
     }
   }, [mobile])
   const [logoutState, setLogoutState] = useState({ busy: false, error: '' })
-  const resource = useAdminData('capabilities/')
+  const resource = useAdminData('capabilities/', { keepDataOnError: true })
   const refreshCapabilities = resource.refresh
   const capabilities = resource.data && resource.data.user_id === user.id ? resource.data.capabilities : {}
   useEffect(() => {
@@ -83,5 +78,5 @@ export default function AdminPage({ user, onLogout, onUserUpdated, onSessionExpi
   return <div className="adm-shell"><a href="#admin-content" className="adm-skip">Đến nội dung chính</a>
     <aside ref={sidebar} id="admin-navigation" className={`adm-sidebar ${mobile ? 'open' : ''}`} aria-label="Điều hướng quản trị"><a href="/" className="wordmark"><Sun className="brand-sun" size={29} />OHAYO<span className="brand-period">.</span></a><span className="adm-workspace-label">KHÔNG GIAN QUẢN TRỊ</span><button className="adm-mobile-close" aria-label="Đóng điều hướng" onClick={() => setMobile(false)}><X size={20} /></button><nav>{NAV.filter(([key]) => capabilities[key]).map(([key, text, Icon]) => <button key={key} aria-current={view === key ? 'page' : undefined} onClick={() => navigate(key)}><Icon size={19} /><span>{text}</span>{view === key && <ChevronRight size={16} />}</button>)}</nav><div className="adm-sidebar-bottom"><button onClick={() => navigate('profile')} aria-current={view === 'profile' ? 'page' : undefined}><CircleUserRound size={19} />Hồ sơ cá nhân</button><button onClick={logout} disabled={logoutState.busy}><LogOut size={19} />{logoutState.busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button></div></aside>
     {mobile && <button className="adm-nav-shade" aria-label="Thu gọn điều hướng" onClick={() => setMobile(false)} />}
-    <div ref={main} className="adm-main"><header className="adm-topbar"><button ref={menuButton} className="adm-menu-button" aria-label="Mở điều hướng" aria-expanded={mobile} aria-controls="admin-navigation" onClick={openMobile}><Menu size={22} /></button><div><span>Quản trị hệ thống</span><ChevronRight size={14} /><strong>{current}</strong></div><HeaderProfile user={user} onAccount={() => navigate('profile')} /></header><main id="admin-content" className="adm-content" tabIndex={-1}><div key={view} className="adm-view-enter">{logoutState.error && <p className="error-banner" role="alert">{logoutState.error}</p>}{view === 'profile' ? <><div className="adm-page-heading"><div><p className="adm-eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1></div></div><section className="adm-panel"><ProfileEditor user={user} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /></section></> : <Feedback resource={resource}>{!capabilities[view] ? <section className="adm-panel adm-state"><ShieldCheck size={32} /><h1>Chưa có quyền truy cập</h1><p>Chọn một mục được cấp quyền trên thanh điều hướng hoặc liên hệ quản trị viên phụ trách.</p></section> : <>{view === 'overview' && <OverviewPage onNavigate={navigate} capabilities={capabilities} />}{(view === 'accounts' || view === 'teachers') && <AccountsPage key={`${view}-${JSON.stringify(filters)}`} initialFilters={filters} teachers={view === 'teachers'} capabilities={capabilities} currentUser={user} />}{view === 'institutions' && <InstitutionsPage capabilities={capabilities} />}{view === 'operations' && <OperationsPage />}</>}</Feedback>}</div></main><footer className="adm-footer">OHAYO · Không gian quản trị</footer></div></div>
+    <div ref={main} className="adm-main"><header className="adm-topbar"><button ref={menuButton} className="adm-menu-button" aria-label="Mở điều hướng" aria-expanded={mobile} aria-controls="admin-navigation" onClick={openMobile}><Menu size={22} /></button><div><span>Quản trị hệ thống</span><ChevronRight size={14} /><strong>{current}</strong></div><HeaderProfile user={user} onAccount={() => navigate('profile')} /></header><main id="admin-content" className="adm-content" tabIndex={-1}><div key={view} className="adm-view-enter">{resource.refreshError && <p className="warning-banner" role="alert">Chưa làm mới được quyền quản trị mới nhất. Đang giữ dữ liệu hiện tại.</p>}{logoutState.error && <p className="error-banner" role="alert">{logoutState.error}</p>}{view === 'profile' ? <><div className="adm-page-heading"><div><p className="adm-eyebrow">TÀI KHOẢN CỦA BẠN</p><h1>Hồ sơ cá nhân</h1></div></div><section className="adm-panel"><ProfileEditor user={user} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} /></section></> : <Feedback resource={resource}>{!capabilities[view] ? <section className="adm-panel adm-state"><ShieldCheck size={32} /><h1>Chưa có quyền truy cập</h1><p>Chọn một mục được cấp quyền trên thanh điều hướng hoặc liên hệ quản trị viên phụ trách.</p></section> : <>{view === 'overview' && <OverviewPage onNavigate={navigate} capabilities={capabilities} />}{(view === 'accounts' || view === 'teachers') && <AccountsPage key={`${view}-${JSON.stringify(filters)}`} initialFilters={filters} teachers={view === 'teachers'} capabilities={capabilities} currentUser={user} />}{view === 'institutions' && <InstitutionsPage capabilities={capabilities} />}{view === 'operations' && <OperationsPage />}</>}</Feedback>}</div></main><footer className="adm-footer">OHAYO · Không gian quản trị</footer></div></div>
 }

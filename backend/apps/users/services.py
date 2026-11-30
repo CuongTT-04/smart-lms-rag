@@ -82,7 +82,8 @@ def update_user_profile(*, actor, changes):
     updated = set(values)
     if password is not None:
         user.set_password(password)
-        updated.add("password")
+        user.auth_version = (user.auth_version or 1) + 1
+        updated.update({"password", "auth_version"})
     user.save(update_fields=updated | {"updated_at"})
     for model, profile_values in ((StudentProfile, student), (TeacherProfile, teacher)):
         if profile_values is not None:
@@ -92,6 +93,7 @@ def update_user_profile(*, actor, changes):
             profile.save(update_fields=set(profile_values) | {"updated_at"})
     if password is not None:
         revoke_refresh_tokens(user)
+        _schedule_close_user_sockets(user.pk)
     if "avatar_url" in values and user.avatar_url != old_avatar_url:
         from .avatars import schedule_avatar_cleanup
         schedule_avatar_cleanup(user, old_avatar_url)
@@ -138,8 +140,10 @@ def confirm_password_reset(*, uid, token, password):
     except ValidationError as error:
         raise ValidationError({"password": error.messages}) from error
     user.set_password(password)
-    user.save(update_fields=["password"])
+    user.auth_version = (user.auth_version or 1) + 1
+    user.save(update_fields=["password", "auth_version"])
     revoke_refresh_tokens(user)
+    _schedule_close_user_sockets(user.pk)
 
 
 def authenticate_user(*, username, password):

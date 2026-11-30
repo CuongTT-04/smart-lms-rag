@@ -76,8 +76,9 @@ async function fetchJson(path, { signal, headers, timeoutMs = 15000, ...options 
 }
 
 export async function ensureCsrfCookie(signal) {
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
   if (!csrfPromise) {
-    csrfPromise = fetchJson('/users/csrf/', { method: 'GET', signal })
+    csrfPromise = fetchJson('/users/csrf/', { method: 'GET' })
       .then(async (response) => {
         const data = await response.json().catch(() => null)
         if (response.ok && typeof data?.csrfToken === 'string' && data.csrfToken) {
@@ -86,7 +87,15 @@ export async function ensureCsrfCookie(signal) {
       })
       .finally(() => { csrfPromise = null })
   }
-  return csrfPromise
+  if (!signal) return csrfPromise
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    csrfPromise.then(
+      (value) => { signal.removeEventListener('abort', onAbort); resolve(value) },
+      (error) => { signal.removeEventListener('abort', onAbort); reject(error) },
+    )
+  })
 }
 
 async function refreshAccessToken() {
@@ -104,8 +113,10 @@ async function refreshAccessToken() {
       if (accessToken !== originalToken) throw new ApiError(401)
       if (expectedSubject && tokenSubject(data.access) !== expectedSubject) {
         clearAccessToken()
-        window.dispatchEvent(new Event('ohayo:session-expired'))
-        throw new ApiError(401, { detail: 'Tài khoản đăng nhập đã thay đổi ở cửa sổ khác. Vui lòng đăng nhập lại.' })
+        window.dispatchEvent(new CustomEvent('ohayo:session-expired', {
+          detail: { notice: 'Tài khoản đã thay đổi ở cửa sổ khác. Vui lòng đăng nhập lại.' },
+        }))
+        throw new ApiError(401, { detail: 'Tài khoản đăng nhập đã thay đổi ở cửa sổ khác. Vui lòng đăng nhập lại.', accountChanged: true })
       }
       setAccessToken(data.access)
     }
@@ -125,6 +136,11 @@ export async function apiRequest(path, options = {}) {
       return apiRequest(path, { ...options, skipRefresh: true })
     } catch (error) {
       if (accessToken === requestToken) clearAccessToken()
+      if (requestToken && path !== '/users/logout/' && error?.status === 401 && !error?.data?.accountChanged) {
+        window.dispatchEvent(new CustomEvent('ohayo:session-expired', {
+          detail: { notice: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' },
+        }))
+      }
       throw error
     }
   }

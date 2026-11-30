@@ -13,8 +13,12 @@ def prepare_hint(user, data):
     selectors = {key: str(data.get(key) or '') for key in (
         'course_id', 'classroom_id', 'session_id', 'assessment_id', 'question_id')}
     selectors['document_ids'] = data.get('document_ids')
+    session_id = data.get('session_id')
+    if not session_id:
+        from apps.courses.assessment_models import Assessment
+        session_id = Assessment.objects.values_list('session_id', flat=True).get(pk=exercise['assessment_id'])
     scope = resolve_scope(user, data['course_id'], data.get('classroom_id'),
-                          data.get('session_id'), data.get('document_ids'), 'hint')
+                          session_id, data.get('document_ids'), 'hint')
     selectors['versions'] = list(scope.allowed_version_ids)
     fingerprint = hashlib.sha256(json.dumps(
         [selectors, exercise], sort_keys=True, ensure_ascii=False).encode()).hexdigest()

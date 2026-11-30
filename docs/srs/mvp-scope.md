@@ -12,7 +12,7 @@ MVP là giai đoạn nguyên mẫu đầu tiên để kiểm chứng một quy t
 
 Trong phần việc này, em lựa chọn chức năng từ [phân tích actors và use cases](actors-usecases.md) và [yêu cầu chức năng, phi chức năng](requirements.md), đồng thời giới hạn cách triển khai của từng chức năng. Việc chốt phạm vi giúp nhóm tập trung vào sản phẩm chạy được, dữ liệu có thể truy vết và thí nghiệm có kết quả đo.
 
-Tài liệu xác định các chức năng cần triển khai và điều kiện nghiệm thu của nguyên mẫu. Tiến độ thực hiện được trình bày riêng tại mục 15 của [SRS phiên bản 1.2](../SRS.md); các mục tiêu định lượng sẽ được kiểm chứng khi nhóm triển khai và đánh giá hệ thống.
+Tài liệu xác định các chức năng cần triển khai và điều kiện nghiệm thu của nguyên mẫu. Tiến độ thực hiện được trình bày riêng tại mục 15 của [SRS phiên bản 1.3](../SRS.md); các mục tiêu định lượng sẽ được kiểm chứng khi nhóm triển khai và đánh giá hệ thống.
 
 ## 2. Quyết định phạm vi
 
@@ -58,9 +58,9 @@ Phần nghiên cứu của đồ án dự kiến so sánh Base LLM, RAG và QLoR
 | Nhóm | Quyết định |
 |---|---|
 | Đăng ký, tìm lớp, lịch sử AI, dashboard | Ngoài MVP, nhưng bắt buộc triển khai trong sản phẩm cuối. |
-| Công khai/riêng tư, miễn phí/có phí, mã/mật khẩu lớp | MVP dùng cấp quyền thủ công; bản cuối bổ sung đầy đủ điều kiện tham gia. |
+| Công khai/riêng tư, mã/mật khẩu lớp | MVP dùng cấp quyền thủ công; bản cuối bổ sung đầy đủ điều kiện tham gia. |
 | DOCX/PPTX/TXT và OCR PDF quét | Sau MVP, thuộc sản phẩm cuối; Docling và OCR theo cấu hình, giữ vị trí nguồn tương ứng. |
-| Thanh toán, giao dịch/doanh thu, video tương tác | Sau MVP, thuộc sản phẩm cuối; có yêu cầu và kiểm thử riêng trong SRS. |
+| Video tương tác | Sau MVP, thuộc sản phẩm cuối; có yêu cầu và kiểm thử riêng trong SRS. |
 | Nguồn kiến thức tổng quát trong hỏi đáp | Sau MVP, có lựa chọn riêng và nhãn rõ; không tự fallback hoặc bỏ qua chính sách bài tập. |
 | Multi-agent, AI chấm tự luận chính thức, cá nhân hóa nâng cao | Ngoài phạm vi đồ án; không phải phần phải hoàn thành sau MVP. |
 
@@ -244,15 +244,14 @@ Các ngưỡng này là mục tiêu được chọn cho kế hoạch đánh giá
 | FR-07; UC-05 | Chưa triển khai tìm lớp công khai | Bắt buộc: tìm/xem giới thiệu, không lộ lớp riêng hoặc học liệu. |
 | FR-25; UC-16 | Chỉ giữ ngữ cảnh phiên | Bắt buộc: lưu/xem/tiếp tục/xóa lịch sử cá nhân theo quyền hiện tại. |
 | FR-33; UC-24 | Chỉ vận hành cơ bản và thống kê lớp | Bắt buộc: dashboard nền tảng theo quyền. |
-| FR-06, FR-08; UC-04, UC-06 | Giáo viên cấp quyền | Bắt buộc: bốn tổ hợp công khai/riêng tư và miễn phí/có phí, điều kiện mã/mật khẩu và giao dịch. |
+| FR-06, FR-08; UC-04, UC-06 | Giáo viên cấp quyền | Bắt buộc: hai loại lớp công khai/riêng tư, điều kiện mã/mật khẩu. |
 | FR-12, FR-16–FR-17, FR-21 | PDF văn bản và vị trí trang PDF | Bắt buộc: PDF/DOCX/PPTX/TXT, OCR PDF quét, vị trí trang/slide/mục/đoạn thực. |
-| FR-X01–FR-X02; UC-X01–UC-X02 | Chưa triển khai thanh toán/doanh thu | Bắt buộc: tích hợp, giao dịch, thống kê và đối soát theo quyền; sandbox cho demo. |
 | FR-X03; UC-X03 | Chưa triển khai video tương tác | Bắt buộc: player, mốc câu hỏi, gợi ý/quay lại và tiến độ nhất quán. |
 | FR-X04; UC-X04 | Chỉ trả lời theo học liệu | Bắt buộc: nguồn tổng quát được chọn riêng và ghi nhãn, giữ chính sách bài tập. |
 | Tóm tắt toàn khóa học không giới hạn | Không triển khai | Ngoài phạm vi đồ án; giữ giới hạn một tài liệu/phạm vi/ngân sách nguồn. |
 | DOC/PPT cũ, multi-agent, AI chấm chính thức, streaming/CDN tự xây | Không triển khai | Ngoài phạm vi đồ án; các định dạng cũ có thể chuẩn hóa trước upload. |
 
-Chức năng sau MVP vẫn phải đạt FIN-01–FIN-10 trong SRS trước hoàn thành đồ án. Việc để ngoài MVP chỉ xác định thứ tự triển khai; các kiểm soát quyền, dữ liệu và chính sách luôn áp dụng cho phần đang thực hiện.
+Chức năng sau MVP vẫn phải đạt FIN-01–FIN-04 và FIN-07–FIN-10 trong SRS trước hoàn thành đồ án. Việc để ngoài MVP chỉ xác định thứ tự triển khai; các kiểm soát quyền, dữ liệu và chính sách luôn áp dụng cho phần đang thực hiện.
 
 ## 8. Lộ trình hoàn thành trong phạm vi đã chốt
 
@@ -262,7 +261,7 @@ Chức năng sau MVP vẫn phải đạt FIN-01–FIN-10 trong SRS trước hoà
 | M2 — Ba chế độ AI | Gợi ý theo chính sách, tóm tắt có độ bao phủ, quota/timeout và thay thế/gỡ học liệu nhất quán. | Kết quả kiểm thử gợi ý/tóm tắt, lỗi tài liệu và tác vụ bị ngắt. |
 | M3 — LMS cơ bản | Bài học, tiến độ, quiz, bài tập, chấm điểm và thống kê lớp tích hợp với quyền/chính sách AI. | Luồng học viên làm/nộp bài, giáo viên chấm/công bố và kiểm thử trạng thái. |
 | M4 — Nghiên cứu và kiểm chứng lõi | Corpus/benchmark đủ quy mô, adapter QLoRA, so sánh và đánh giá thủ công; đóng gói, khôi phục và tài liệu chạy. | Log, kết quả từng mẫu, bảng chỉ số, rubric và bản demo có cấu hình tái lập. |
-| M5 — Hoàn thiện sản phẩm cuối | Đăng ký/tìm lớp, điều kiện lớp có phí, Docling/OCR, lịch sử, dashboard, thanh toán/video và triển khai. | FIN-01–FIN-10 trong SRS và kiểm thử lại các luồng MVP. |
+| M5 — Hoàn thiện sản phẩm cuối | Đăng ký/tìm lớp, điều kiện tham gia lớp, Docling/OCR, lịch sử, dashboard, video và triển khai. | FIN-01–FIN-04 và FIN-07–FIN-10 trong SRS và kiểm thử lại các luồng MVP. |
 
 M1 là mốc tích hợp đầu tiên, không phải toàn bộ MVP. Ba chế độ AI, nghiệp vụ học tập cơ bản và đầu ra nghiên cứu vẫn cần hoàn thành; bản cuối còn gồm các chức năng sau MVP tại mục 7. Nhóm phát triển và đo thử từ sớm, không đợi hoàn thành từng module độc lập mới tích hợp.
 

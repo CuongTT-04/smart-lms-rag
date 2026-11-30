@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Plus, Search, ShieldCheck } from 'lucide-react'
 import InstitutionCombobox from '../../components/InstitutionCombobox'
 import useAdminData from '../hooks/useAdminData'
@@ -31,26 +31,28 @@ function AccountDetail({ userId, currentUser, capabilities, onClose, onSaved }) 
   const user = detail.data
   const [mode, setMode] = useState(null)
   const [history, setHistory] = useState('')
+  const [busy, setBusy] = useState(false)
   const approval = user?.teacher_profile?.approval
   const editable = capabilities.edit_account
   const actions = approval?.status === 'PENDING' ? [['APPROVED', 'Duyệt giảng dạy'], ['REJECTED', 'Từ chối']] : approval?.status === 'APPROVED' ? [['REVOKED', 'Thu hồi quyền']] : [['APPROVED', 'Duyệt lại']]
   const allowed = mode?.kind === 'approval' ? capabilities.decide_teacher : mode?.kind === 'role' ? capabilities.assign_role : editable
-  return <Modal title="Hồ sơ tài khoản" onClose={onClose} wide><Feedback resource={detail}>{user && <><div className="adm-person"><span className="adm-person-avatar">{(user.full_name || user.username).slice(0, 1)}</span><div><h3>{user.full_name || user.username}</h3><p>@{user.username} · {labelOf(ROLES, user.role)}</p></div><Status tone={user.status === 'ACTIVE' ? 'good' : ''}>{labelOf(STATUSES, user.status)}</Status></div><dl className="adm-details"><div><dt>Email</dt><dd>{user.email} · {user.email_verified ? 'Đã xác minh' : 'Chưa xác minh'}</dd></div><div><dt>Số điện thoại</dt><dd>{user.phone || 'Chưa có'}</dd></div><div><dt>Ngày tham gia</dt><dd>{dateText(user.date_joined)}</dd></div>{user.role === 'TEACHER' && <><div><dt>Trường công tác</dt><dd>{user.teacher_profile?.institution?.name || user.teacher_profile?.institution_other_name || 'Chưa khai báo'}</dd></div><div><dt>Duyệt giảng dạy</dt><dd>{labelOf(APPROVALS, approval?.status)} · {approvalSource(approval?.source)}</dd></div><div><dt>Lý do gần nhất</dt><dd>{approval?.reason || 'Chưa có'}</dd></div></>}</dl>
-      <div className="adm-action-strip">{editable && <button className="secondary-button" onClick={() => setMode({ kind: 'profile' })}>Sửa thông tin</button>}{editable && user.id !== currentUser.id && <button className="secondary-button" onClick={() => setMode({ kind: 'status' })}>Đổi trạng thái</button>}{capabilities.assign_role && user.id !== currentUser.id && <button className="secondary-button" onClick={() => setMode({ kind: 'role' })}>Đổi vai trò</button>}{capabilities.decide_teacher && user.role === 'TEACHER' && approval && actions.map(([status, text]) => <button className={status === 'APPROVED' ? 'solid-button' : 'secondary-button'} key={status} onClick={() => setMode({ kind: 'approval', status })}><ShieldCheck size={16} />{text}</button>)}</div>
+  return <Modal title="Hồ sơ tài khoản" onClose={onClose} busy={busy} wide><Feedback resource={detail}>{user && <><div className="adm-person"><span className="adm-person-avatar">{(user.full_name || user.username).slice(0, 1)}</span><div><h3>{user.full_name || user.username}</h3><p>@{user.username} · {labelOf(ROLES, user.role)}</p></div><Status tone={user.status === 'ACTIVE' ? 'good' : ''}>{labelOf(STATUSES, user.status)}</Status></div><dl className="adm-details"><div><dt>Email</dt><dd>{user.email} · {user.email_verified ? 'Đã xác minh' : 'Chưa xác minh'}</dd></div><div><dt>Số điện thoại</dt><dd>{user.phone || 'Chưa có'}</dd></div><div><dt>Ngày tham gia</dt><dd>{dateText(user.date_joined)}</dd></div>{user.role === 'TEACHER' && <><div><dt>Trường công tác</dt><dd>{user.teacher_profile?.institution?.name || user.teacher_profile?.institution_other_name || 'Chưa khai báo'}</dd></div><div><dt>Duyệt giảng dạy</dt><dd>{labelOf(APPROVALS, approval?.status)} · {approvalSource(approval?.source)}</dd></div><div><dt>Lý do gần nhất</dt><dd>{approval?.reason || 'Chưa có'}</dd></div></>}</dl>
+      <div className="adm-action-strip">{editable && <button className="secondary-button" disabled={busy} onClick={() => setMode({ kind: 'profile' })}>Sửa thông tin</button>}{editable && user.id !== currentUser.id && <button className="secondary-button" disabled={busy} onClick={() => setMode({ kind: 'status' })}>Đổi trạng thái</button>}{capabilities.assign_role && user.id !== currentUser.id && <button className="secondary-button" disabled={busy} onClick={() => setMode({ kind: 'role' })}>Đổi vai trò</button>}{capabilities.decide_teacher && user.role === 'TEACHER' && approval && actions.map(([status, text]) => <button className={status === 'APPROVED' ? 'solid-button' : 'secondary-button'} disabled={busy} key={status} onClick={() => setMode({ kind: 'approval', status })}><ShieldCheck size={16} />{text}</button>)}</div>
       <div className="adm-action-strip">{capabilities.account_history && <button className="adm-text-button" onClick={() => setHistory(history === 'account' ? '' : 'account')}>Lịch sử tài khoản</button>}{capabilities.teacher_history && user.role === 'TEACHER' && <button className="adm-text-button" onClick={() => setHistory(history === 'approval' ? '' : 'approval')}>Lịch sử xét duyệt</button>}</div>
       {history && <History key={history} path={history === 'account' ? `users/${user.id}/history/` : `teachers/${user.id}/approval/history/`} />}
-      {mode && allowed && <MutationForm key={`${mode.kind}-${mode.status || ''}-${user.updated_at}-${approval?.revision}`} user={user} mode={mode} onCancel={() => setMode(null)} onSaved={() => { setMode(null); detail.refresh(); onSaved() }} onConflict={() => { setMode(null); detail.refresh() }} />}</>}</Feedback></Modal>
+      {mode && allowed && <MutationForm key={`${mode.kind}-${mode.status || ''}-${user.updated_at}-${approval?.revision}`} user={user} mode={mode} onBusyChange={setBusy} onCancel={() => setMode(null)} onSaved={() => { setMode(null); detail.refresh(); onSaved() }} onConflict={() => { setMode(null); detail.refresh() }} />}</>}</Feedback></Modal>
 }
 
-function MutationForm({ user, mode, onCancel, onSaved, onConflict }) {
+function MutationForm({ user, mode, onBusyChange, onCancel, onSaved, onConflict }) {
   const [values, setValues] = useState({ status: user.status, role: user.role, full_name: user.full_name, email: user.email, phone: user.phone, reason: '', current_password: '' })
   const [state, setState] = useState({ busy: false, error: '' })
   const lock = useRef(false)
+  useEffect(() => () => onBusyChange?.(false), [onBusyChange])
   const set = (key, value) => setValues(old => ({ ...old, [key]: value }))
   async function save(event) {
     event.preventDefault()
     if (lock.current) return
-    lock.current = true; setState({ busy: true, error: '' })
+    lock.current = true; setState({ busy: true, error: '' }); onBusyChange?.(true)
     const confirmation = { current_password: values.current_password, reason: values.reason }
     let path = `users/${user.id}/`, method = 'PATCH'
     let body = { ...confirmation, expected_updated_at: user.updated_at }
@@ -58,7 +60,7 @@ function MutationForm({ user, mode, onCancel, onSaved, onConflict }) {
     else if (mode.kind === 'role') { path += 'role/'; method = 'POST'; body.role = values.role }
     else if (mode.kind === 'status') body.status = values.status
     else for (const field of ['full_name', 'email', 'phone']) body[field] = values[field]
-    try { await writeAdmin(path, body, method); onSaved() } catch (error) { setValues(old => ({ ...old, current_password: '' })); setState({ busy: false, error: adminError(error), conflict: error.status === 409 }) } finally { lock.current = false }
+    try { await writeAdmin(path, body, method); onBusyChange?.(false); onSaved() } catch (error) { setValues(old => ({ ...old, current_password: '' })); setState({ busy: false, error: adminError(error), conflict: error.status === 409 }); onBusyChange?.(false) } finally { lock.current = false }
   }
   return <ValidatedForm className="adm-confirm-form" onSubmit={save}><h3>Xác nhận thay đổi · @{user.username}</h3><p>{mode.kind === 'approval' ? labelOf(APPROVALS, mode.status) : 'Kiểm tra đúng tài khoản trước khi lưu. Phiên cũ sẽ bị thu hồi khi khóa hoặc đổi vai trò.'}</p>{mode.kind === 'role' && <SelectField label="Vai trò mới" value={values.role} onChange={v => set('role', v)} options={ROLES} disabled={state.busy} />}{mode.kind === 'status' && <SelectField label="Trạng thái mới" value={values.status} onChange={v => set('status', v)} options={STATUSES} disabled={state.busy} />}{mode.kind === 'profile' && <div className="adm-form-grid">{[['full_name', 'Họ và tên'], ['email', 'Email'], ['phone', 'Số điện thoại']].map(([key, label]) => <Field key={key} label={label} type={key === 'email' ? 'email' : 'text'} required={key !== 'phone'} value={values[key] || ''} onChange={e => set(key, e.target.value)} disabled={state.busy} />)}</div>}<Field label="Lý do thay đổi" value={values.reason} maxLength={1000} required disabled={state.busy} onChange={e => set('reason', e.target.value)} /><Field label="Mật khẩu Admin của bạn" type="password" autoComplete="current-password" required value={values.current_password} disabled={state.busy} onChange={e => set('current_password', e.target.value)} />{state.error && <p className="error-banner" role="alert">{state.error}</p>}<div className="adm-action-strip">{state.conflict ? <button className="solid-button" type="button" onClick={onConflict}>Tải lại hồ sơ</button> : <button className="solid-button" disabled={state.busy}>{state.busy ? 'Đang lưu…' : 'Xác nhận và lưu'}</button>}<button type="button" className="secondary-button" disabled={state.busy} onClick={onCancel}>Hủy</button></div></ValidatedForm>
 }

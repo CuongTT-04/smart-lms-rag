@@ -1,6 +1,7 @@
 import { Children, isValidElement, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
+import { markEscapeHandled } from '../utils/overlayManager'
 
 export default function CustomSelect({ children, value, onChange, disabled = false, id, name, 'aria-label': label }) {
   const generatedId = useId()
@@ -69,7 +70,7 @@ export default function CustomSelect({ children, value, onChange, disabled = fal
 
   function keyDown(event) {
     if (event.key === 'Tab') { setOpen(false); return }
-    if (event.key === 'Escape') { if (expanded) { event.preventDefault(); event.stopPropagation(); setOpen(false) } return }
+    if (event.key === 'Escape') { if (expanded) { event.preventDefault(); event.stopPropagation(); markEscapeHandled(event); setOpen(false) } return }
     if (['Enter', ' '].includes(event.key)) {
       event.preventDefault()
       if (expanded) choose(active)

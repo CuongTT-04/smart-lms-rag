@@ -1,10 +1,11 @@
-import { useContext, useEffect, useId, useRef, useState } from 'react'
+import { useContext, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, EyeOff, LoaderCircle, RefreshCw, X } from 'lucide-react'
 import CustomSelect from '../../components/CustomSelect'
 import { adminError } from '../services/admin.service'
 import { FormValidationContext } from '../hooks/form-validation'
 import { passwordError } from '../../utils/password'
+import { useOverlayLayer } from '../../utils/overlayManager'
 
 export function ValidatedForm({ children, onSubmit, validate, ...props }) {
   const [errors, setErrors] = useState({})
@@ -59,22 +60,18 @@ export function Pagination({ offset, count, onChange, size = 20 }) {
   return <div className="adm-pagination"><span>{count ? `${offset + 1}–${Math.min(offset + size, count)} / ${count} kết quả` : '0 kết quả'}</span><div><button aria-label="Trang trước" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - size))}><ChevronLeft size={18} /></button><button aria-label="Trang sau" disabled={offset + size >= count} onClick={() => onChange(offset + size)}><ChevronRight size={18} /></button></div></div>
 }
 export function Modal({ title, children, onClose, busy = false, wide = false }) {
+  const layer = useRef(null)
   const ref = useRef(null)
   const titleId = useId()
-  useEffect(() => {
-    const prior = document.activeElement
-    const overflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    ref.current?.querySelector('input, button, textarea')?.focus()
-    return () => { document.body.style.overflow = overflow; prior?.focus?.() }
-  }, [])
-  function keyboard(event) {
-    if (event.key === 'Escape') { event.stopPropagation(); if (!busy) onClose() }
-    if (event.key !== 'Tab') return
-    const nodes = [...ref.current.querySelectorAll('button:not(:disabled), input:not(:disabled), textarea:not(:disabled), a[href]')]
-    const first = nodes[0], last = nodes.at(-1)
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
-  }
-  return createPortal(<div className="adm-modal-backdrop" onKeyDown={keyboard}><section ref={ref} className={`adm-modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}><header><h2 id={titleId}>{title}</h2><button type="button" aria-label="Đóng hộp thoại" disabled={busy} onClick={onClose}><X size={20} /></button></header>{children}</section></div>, document.body)
+  useOverlayLayer({
+    elementRef: layer,
+    trapRef: ref,
+    lockScroll: true,
+    inertMode: 'siblings',
+    onEscape: onClose,
+    canEscape: !busy,
+    focusSelector: 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+    initialFocusSelector: 'input, button, textarea',
+  })
+  return createPortal(<div ref={layer} className="adm-modal-backdrop"><section ref={ref} className={`adm-modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}><header><h2 id={titleId}>{title}</h2><button type="button" aria-label="Đóng hộp thoại" disabled={busy} onClick={onClose}><X size={20} /></button></header>{children}</section></div>, document.body)
 }

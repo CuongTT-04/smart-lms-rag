@@ -6,6 +6,7 @@ import { listNotifications, notificationTicket, notificationTarget, readAllNotif
 import { openNotificationTarget } from './notificationNavigation'
 import './notifications.css'
 import { useHistoryState } from '../../hooks/useHistoryState'
+import { useOverlayLayer } from '../../utils/overlayManager'
 import VideoDialog from '../videos/VideoDialog'
 
 const CourseDocuments = lazy(() => import('../documents/CourseDocuments'))
@@ -110,14 +111,17 @@ export default function NotificationProvider({ user, children }) {
 }
 
 function AdminNoticeDetail({ detail, onClose }) {
+  const layer = useRef(null)
   const root = useRef(null)
-  useEffect(() => {
-    root.current?.focus()
-    const escape = (event) => { if (event.key === 'Escape') onClose() }
-    document.addEventListener('keydown', escape)
-    return () => document.removeEventListener('keydown', escape)
-  }, [onClose])
+  useOverlayLayer({
+    elementRef: layer,
+    trapRef: root,
+    lockScroll: true,
+    inertMode: 'siblings',
+    onEscape: onClose,
+    initialFocusSelector: 'button',
+  })
   const labels = { username: 'Tên đăng nhập', email: 'Email', full_name: 'Họ tên', role: 'Vai trò', status: 'Trạng thái', document_id: 'Mã học liệu', document_title: 'Học liệu', course_title: 'Khóa học', reporter: 'Người báo cáo', reason: 'Lý do', opinion: 'Ý kiến' }
-  return <div className="notification-overlay" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}><section ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Chi tiết thông báo quản trị" className="notification-panel notification-full"><header><h2>{detail.item.title}</h2><button className="icon-button" aria-label="Đóng chi tiết thông báo" onClick={onClose}><X size={20} /></button></header><div className="notification-admin-detail"><p>{detail.item.body}</p>{Object.entries({ ...detail.account, ...detail.report }).map(([key, value]) => <p key={key}><strong>{labels[key] || key}: </strong>{value || 'Chưa cập nhật'}</p>)}<time>{new Date(detail.item.created_at).toLocaleString('vi-VN')}</time></div></section></div>
+  return <div ref={layer} className="notification-overlay" onClick={(event) => { if (event.target === event.currentTarget) onClose() }}><section ref={root} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Chi tiết thông báo quản trị" className="notification-panel notification-full"><header><h2>{detail.item.title}</h2><button className="icon-button" aria-label="Đóng chi tiết thông báo" onClick={onClose}><X size={20} /></button></header><div className="notification-admin-detail"><p>{detail.item.body}</p>{Object.entries({ ...detail.account, ...detail.report }).map(([key, value]) => <p key={key}><strong>{labels[key] || key}: </strong>{value || 'Chưa cập nhật'}</p>)}<time>{new Date(detail.item.created_at).toLocaleString('vi-VN')}</time></div></section></div>
 }
 

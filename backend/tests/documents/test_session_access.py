@@ -91,9 +91,12 @@ class SessionAccessTests(ScopeFixture):
     def test_draft_sources_are_excluded_from_every_student_retrieval_scope(self):
         self.session.is_draft = True
         self.session.save()
-        for kwargs in ({}, {'classroom_id': self.classroom.pk}, {'document_ids': [str(self.doc.pk)]}):
+        for kwargs in ({}, {'classroom_id': self.classroom.pk}):
             with self.subTest(scope=kwargs):
                 self.assertEqual(resolve_scope(self.student, self.course.pk, **kwargs).allowed_version_ids, ())
+        with self.assertRaises(DocumentError) as explicit_doc:
+            resolve_scope(self.student, self.course.pk, document_ids=[str(self.doc.pk)])
+        self.assertEqual(explicit_doc.exception.status, 404)
         with self.assertRaises(DocumentError):
             resolve_scope(self.student, self.course.pk, session_id=self.session.pk)
 

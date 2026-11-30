@@ -89,8 +89,22 @@ def generate(pipeline, *, question, mode, contexts, exercise, tutoring):
     except (ValueError, TypeError) as error:
         raise GenerationError('INVALID_REQUEST', 'Invalid tutoring request.') from error
     check_request_policy(question)
-    # Only short, complete student clauses may be quoted. The full question is still sent below.
-    clauses = [s.strip() for s in re.split(r'(?<=[.!?;])\s+|\n+', question) if 0 < len(s.strip()) <= 220][:8]
+    # Only short, complete student clauses may be quoted; long run-on drafts are split on word boundaries.
+    clauses = []
+    for raw in re.split(r'(?<=[.!?;])\s+|\n+', question):
+        piece = raw.strip()
+        if not piece:
+            continue
+        while len(piece) > 220 and len(clauses) < 8:
+            cut = piece.rfind(' ', 0, 221)
+            if cut < 40:
+                cut = 220
+            clauses.append(piece[:cut].strip())
+            piece = piece[cut:].strip()
+        if piece and len(clauses) < 8:
+            clauses.append(piece)
+        if len(clauses) >= 8:
+            break
     spans = {'U0': '', **{f'U{i}': text for i, text in enumerate(clauses, 1)}}
     chosen = evidence[:min(3, pipeline.config.max_sources)]
     history = list(tutoring['history'])

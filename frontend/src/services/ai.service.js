@@ -68,14 +68,14 @@ export function chatErrorMessage(error) {
     CHAT_SUPERSEDED: 'Lượt hỏi đã hết hiệu lực. Vui lòng tải lại phiên chat.',
     MESSAGE_CONFLICT: 'Lượt hỏi đã được sử dụng. Vui lòng gửi lại câu hỏi.',
   }
-  if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
-  if (error.status === 404) return 'Học liệu không khả dụng hoặc bạn không có quyền truy cập.'
-  if (error.data?.code === 'SUMMARY_GENERATION_FAILED' &&
-      ['GENERATION_TIMEOUT', 'OUTPUT_LIMIT_REACHED', 'INCOMPLETE_GENERATION', 'OUT_OF_MEMORY', 'GENERATION_UNAVAILABLE'].includes(error.data.remote_code)) {
+  if (error?.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
+  if (error?.status === 404) return 'Học liệu không khả dụng hoặc bạn không có quyền truy cập.'
+  if (error?.data?.code === 'SUMMARY_GENERATION_FAILED' &&
+      ['GENERATION_TIMEOUT', 'OUTPUT_LIMIT_REACHED', 'INCOMPLETE_GENERATION', 'OUT_OF_MEMORY', 'GENERATION_UNAVAILABLE'].includes(error?.data?.remote_code)) {
     return messages[error.data.remote_code]
   }
-  if (error.status === 0) return 'Mất kết nối tới máy chủ. Vui lòng kiểm tra kết nối rồi thử lại.'
-  if ([502, 504].includes(error.status)) return 'Máy chủ chưa phản hồi kịp. Vui lòng thử lại sau.'
-  if (error.status === 429) return messages[error.data?.code] || 'Có quá nhiều yêu cầu. Vui lòng đợi rồi thử lại.'
-  return messages[error.data?.code] || 'Không thể gửi câu hỏi lúc này. Vui lòng thử lại.'
+  if (error?.status === 0) return 'Mất kết nối tới máy chủ. Vui lòng kiểm tra kết nối rồi thử lại.'
+  if ([502, 504].includes(error?.status)) return 'Máy chủ chưa phản hồi kịp. Vui lòng thử lại sau.'
+  if (error?.status === 429) return messages[error?.data?.code] || 'Có quá nhiều yêu cầu. Vui lòng đợi rồi thử lại.'
+  return messages[error?.data?.code] || 'Không thể gửi câu hỏi lúc này. Vui lòng thử lại.'
 }

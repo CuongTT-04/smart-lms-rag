@@ -20,13 +20,12 @@ def locked_course(actor, course):
 
 
 def check_joinable(course, classroom):
-    policy = AccessPolicy.objects.get(course=course)
-    owner = course.memberships.filter(role="OWNER", status="ACTIVE", user__role="TEACHER", user__is_active=True, user__status="ACTIVE").exists()
+    owner = course.memberships.filter(
+        course__access_policy__isnull=False, role="OWNER", status="ACTIVE",
+        user__role="TEACHER", user__is_active=True, user__status="ACTIVE",
+    ).exists()
     if not owner or classroom.removed_at or course.status != Course.Status.PUBLISHED or not classroom.is_join_enabled:
         raise ValidationError({"class_code": ["This classroom is not accepting enrollment."]})
-    if policy.access_type != AccessPolicy.AccessType.FREE or policy.price != 0:
-        raise ValidationError({"class_code": ["Only free courses support joining by class code."]})
-    return policy
 
 
 def activate(course, classroom, student):
@@ -60,7 +59,7 @@ def join_by_code(*, actor, class_code, message=""):
     actor = User.objects.select_for_update().get(pk=actor.pk)
     if not active_student(actor):
         raise PermissionDenied("Only active students can join classrooms.")
-    policy = check_joinable(course, classroom)
+    check_joinable(course, classroom)
     member = CourseMember.objects.filter(course=course, user=actor).first()
     if member and member.role != "STUDENT":
         raise PermissionDenied("This account has a non-student membership.")

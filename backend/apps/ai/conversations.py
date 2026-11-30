@@ -3,6 +3,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from django.core import signing
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Count, Max, Q
 from django.utils import timezone
@@ -184,6 +185,10 @@ def send_conversation(*, user, data):
         return result, 200
     except DocumentError as exc:
         fail_turn(turn, exc)
+        raise
+    except PermissionDenied as exc:
+        code = getattr(exc, 'code', 'FORBIDDEN') or 'FORBIDDEN'
+        fail_turn(turn, DocumentError(code, str(exc) or 'Không có quyền truy cập.', 403))
         raise
     except Exception as exc:
         error = DocumentError('GENERATION_UNAVAILABLE', 'Trợ lý AI chưa sẵn sàng. Vui lòng thử lại.', 503)

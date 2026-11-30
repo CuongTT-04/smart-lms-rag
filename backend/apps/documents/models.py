@@ -56,6 +56,7 @@ class DocumentStudyNotes(DocumentBase):
     updated_at=models.DateTimeField(auto_now=True)
     class Meta:
         constraints=[models.UniqueConstraint(fields=['user','version'],name='doc_study_user_version_unique')]
+        permissions=[('view_material_report','Can view material reports')]
 
 class IngestionJob(DocumentBase):
     document_version=models.ForeignKey(DocumentVersion,on_delete=models.PROTECT,related_name="jobs")

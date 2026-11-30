@@ -10,7 +10,7 @@ def live_scope(user,scope):
     if not isinstance(scope,RetrievalScope) or scope.user_id!=str(user.pk):
         raise DocumentError('INVALID_SCOPE','Server-owned scope required.',400)
     current=resolve_scope(user,scope.course_id,scope.classroom_id,scope.session_id,
-                          scope.document_ids,scope.mode,scope.preview)
+                          scope.document_ids,scope.mode,scope.preview,strict_document_ids=False)
     if current!=scope:raise DocumentError('SCOPE_CHANGED','Sources changed. Resolve scope again.',409)
     return current
 

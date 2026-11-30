@@ -63,11 +63,6 @@ enum Visibility {
   PRIVATE
 }
 
-enum AccessType {
-  FREE
-  PAID
-}
-
 enum LessonStatus {
   DRAFT
   PUBLISHED
@@ -153,22 +148,6 @@ enum SubmissionStatus {
   RETURNED
 }
 
-enum PaymentStatus {
-  PENDING
-  SUCCEEDED
-  FAILED
-  CANCELED
-  REFUNDED
-}
-
-enum OrderStatus {
-  PENDING
-  PAID
-  CANCELED
-  EXPIRED
-  REFUNDED
-}
-
 enum VideoEventType {
   PLAY
   PAUSE
@@ -186,7 +165,6 @@ enum AuditAction {
   GRANT_ACCESS
   REVOKE_ACCESS
   PROCESS_DOCUMENT
-  PAYMENT_CALLBACK
   AI_REQUEST
 }
 
@@ -266,8 +244,6 @@ package "apps.courses" {
   class AccessPolicy {
     - id: UUID
     - visibility: Visibility
-    - accessType: AccessType
-    - price: Decimal
     - requireClassCode: Boolean
     - requireApproval: Boolean
     - createdAt: DateTime
@@ -301,10 +277,8 @@ package "apps.courses" {
   }
 
   note right of AccessPolicy
-    Single source for visibility, accessType and price.
-    requireApproval applies to all classrooms in the course.
-    Current joining API supports FREE published courses by code only.
-    Password and payment enrollment flows are not implemented.
+    Visibility and approval rules govern classroom admission.
+    The joining API accepts a class code for a published course.
   end note
 
   note right of Classroom
@@ -675,55 +649,6 @@ package "apps.assessments" {
 }
 
 ' =========================
-' Payments
-' =========================
-
-package "apps.payments" {
-  class Order {
-    - id: UUID
-    - orderCode: String
-    - totalAmount: Decimal
-    - currency: String
-    - status: OrderStatus
-    - idempotencyKey: String
-    - createdAt: DateTime
-    - paidAt: DateTime
-    - expiredAt: DateTime
-  }
-
-  class OrderItem {
-    - id: UUID
-    - price: Decimal
-    - quantity: Integer
-  }
-
-  class PaymentTransaction {
-    - id: UUID
-    - transactionCode: String
-    - gatewayProvider: String
-    - gatewayTransactionId: String
-    - paymentMethod: String
-    - amount: Decimal
-    - currency: String
-    - status: PaymentStatus
-    - callbackPayloadHash: String
-    - failureReason: Text
-    - paidAt: DateTime
-    - createdAt: DateTime
-  }
-
-  class Refund {
-    - id: UUID
-    - refundCode: String
-    - amount: Decimal
-    - reason: Text
-    - status: PaymentStatus
-    - refundedAt: DateTime
-    - createdAt: DateTime
-  }
-}
-
-' =========================
 ' Operations
 ' =========================
 
@@ -839,11 +764,6 @@ Assignment "1" *-- "0..*" AssignmentSubmission
 AssignmentSubmission "0..*" -- "1" StudentProfile
 AssignmentSubmission "0..*" -- "0..1" User : gradedBy
 
-Order "0..*" -- "1" StudentProfile
-Order "1" *-- "1..*" OrderItem
-OrderItem "0..*" -- "1" Course
-Order "1" *-- "0..*" PaymentTransaction
-PaymentTransaction "1" -- "0..*" Refund
 
 QuotaUsage "0..*" -- "0..1" User
 QuotaUsage "0..*" -- "0..1" Course

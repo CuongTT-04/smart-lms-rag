@@ -33,9 +33,9 @@ export default function DocumentSummary({ scope, documentId, onClose, onOpenCita
       task.current.id = data.id
       while (!controller.signal.aborted && ['PENDING', 'PROCESSING'].includes(data.status)) {
         setProgress(data.progress)
-        const previousSteps = data.progress.steps
+        const previousSteps = data.progress?.steps
         data = await advanceSummaryTask(data.id, { signal: controller.signal })
-        if (['PENDING', 'PROCESSING'].includes(data.status) && data.progress.steps === previousSteps) {
+        if (['PENDING', 'PROCESSING'].includes(data.status) && data.progress?.steps === previousSteps) {
           await new Promise((resolve, reject) => {
             const abort = () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')) }
             const timer = setTimeout(() => { controller.signal.removeEventListener('abort', abort); resolve() }, 2000)
@@ -50,12 +50,15 @@ export default function DocumentSummary({ scope, documentId, onClose, onOpenCita
         throw { data: data.error }
       }
       if (data.status !== 'COMPLETED' || data.result?.coverage?.method !== 'coherent_summary_v1') {
+        task.current = null
         throw { data: { code: 'SUMMARY_GENERATION_FAILED' } }
       }
       setResult(data.result)
     } catch (failure) {
       if (!controller.signal.aborted) {
-        const disconnected = task.current?.id && [0, 502, 504].includes(failure.status)
+        const disconnected = task.current?.id && [0, 502, 504].includes(failure?.status)
+        const resumable = disconnected || failure?.status === 429 || failure?.data?.code === 'GENERATION_BUSY'
+        if (!resumable) task.current = null
         setError(disconnected
           ? 'Kết nối bị gián đoạn. Tiến độ đã được lưu; bấm Tóm tắt để tiếp tục.'
           : chatErrorMessage(failure))

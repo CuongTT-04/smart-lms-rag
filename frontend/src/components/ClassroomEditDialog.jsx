@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, LoaderCircle, Trash2 } from 'lucide-react'
 import { courseErrorMessage, updateClassroom, deleteClassroom } from '../services/course.service'
+import { useOverlayLayer } from '../utils/overlayManager'
 import '../documents.css'
 
 export default function ClassroomEditDialog({ courseId, room, onClose, onSaved, onDeleted }) {
@@ -10,26 +11,20 @@ export default function ClassroomEditDialog({ courseId, room, onClose, onSaved, 
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const locked = useRef(false)
+  const layer = useRef(null)
   const dialog = useRef(null)
-  const close = useRef(onClose)
-  useEffect(() => { close.current = confirmDelete ? () => setConfirmDelete(false) : onClose }, [onClose, confirmDelete])
-  useEffect(() => {
-    const previous = document.activeElement
-    const oldOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    dialog.current.querySelector('input').focus()
-    const keydown = (event) => {
-      if (event.key === 'Escape') { event.preventDefault(); if (!locked.current) close.current(); return }
-      if (event.key !== 'Tab') return
-      const nodes = [...dialog.current.querySelectorAll('input, select, button')].filter((node) => !node.disabled)
-      const first = nodes[0], last = nodes.at(-1)
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
-    }
-    document.addEventListener('keydown', keydown)
-    return () => { document.removeEventListener('keydown', keydown); document.body.style.overflow = oldOverflow; if (previous?.isConnected) previous.focus() }
-  }, [])
-  useEffect(() => { dialog.current.querySelector('input, button')?.focus() }, [confirmDelete])
+  const dismiss = confirmDelete ? () => setConfirmDelete(false) : onClose
+  useOverlayLayer({
+    elementRef: layer,
+    trapRef: dialog,
+    lockScroll: true,
+    inertMode: 'siblings',
+    onEscape: dismiss,
+    canEscape: () => !locked.current,
+    focusSelector: 'input:not(:disabled), select:not(:disabled), button:not(:disabled)',
+    initialFocusSelector: 'input',
+  })
+  useEffect(() => { dialog.current?.querySelector('input, button')?.focus() }, [confirmDelete])
   function change(field, value) { setDraft((current) => ({ ...current, [field]: value })) }
   async function remove() {
     if (locked.current) return
@@ -46,7 +41,7 @@ export default function ClassroomEditDialog({ courseId, room, onClose, onSaved, 
     catch (err) { setError(courseErrorMessage(err)) }
     finally { locked.current = false; setSaving(false) }
   }
-  return createPortal(<div className="modal-layer" onClick={(event) => { if (event.target === event.currentTarget && !locked.current) close.current() }}>
+  return createPortal(<div ref={layer} className="modal-layer" onClick={(event) => { if (event.target === event.currentTarget && !locked.current) dismiss() }}>
     <section ref={dialog} className="form-modal classroom-edit-dialog" role="dialog" aria-modal="true" aria-labelledby="classroom-edit-title">
       <h2 id="classroom-edit-title">{confirmDelete ? 'Xóa lớp học?' : 'Chỉnh sửa lớp học'}</h2>
       {confirmDelete ? <>

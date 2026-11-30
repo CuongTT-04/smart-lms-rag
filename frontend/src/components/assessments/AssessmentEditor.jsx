@@ -10,17 +10,19 @@ function localInput(date) {
   return new Date(value - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 export default function AssessmentEditor({ value, onSave, onClose }) {
-  const [form, setForm] = useState(() => ({ title: '', description: '', mode: 'PRACTICE', kind: 'QUIZ', duration_seconds: 1800, hint: '', ...value, questions: value?.questions?.map((q) => { return { id: q.id, prompt: q.prompt, choices: q.choices, hint: q.hint || '', multiple: Boolean(q.multiple), correct_ids: correctIds(q) } }) || [blankQuestion()], due_at: localInput(value?.due_at) }))
+  const [form, setForm] = useState(() => ({ title: '', description: '', mode: 'PRACTICE', kind: 'QUIZ', duration_seconds: 1800, hint: '', ...value, duration_minutes: String(Math.round(((value?.duration_seconds ?? 1800) || 1800) / 60)), questions: value?.questions?.map((q) => { return { id: q.id, prompt: q.prompt, choices: q.choices, hint: q.hint || '', multiple: Boolean(q.multiple), correct_ids: correctIds(q) } }) || [blankQuestion()], due_at: localInput(value?.due_at) }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const change = (key, v) => setForm((old) => ({ ...old, [key]: v }))
-  const question = (index, key, v) => change('questions', form.questions.map((q, i) => i === index ? { ...q, [key]: v } : q))
+  const question = (index, key, v) => setForm((old) => ({ ...old, questions: old.questions.map((q, i) => i === index ? { ...q, [key]: v } : q) }))
   return <VideoDialog title={value ? 'Chỉnh sửa bài tập' : 'Tạo bài tập'} pending={busy} onClose={onClose}><form className="assessment-form" onSubmit={async (event) => {
     event.preventDefault(); if (busy) return; setBusy(true); setError('')
     try {
-      const { title, description, mode, kind, duration_seconds, hint, questions, due_at } = form
+      const { title, description, mode, kind, duration_minutes, hint, questions, due_at } = form
+      const minutes = Number(duration_minutes)
+      if (kind === 'QUIZ' && (!duration_minutes.trim() || !Number.isFinite(minutes) || minutes < 1 || minutes > 240)) { setError('Thời lượng phải từ 1 đến 240 phút.'); return }
       if (kind === 'QUIZ' && questions.some((q) => !q.correct_ids.length || (!q.multiple && q.correct_ids.length !== 1))) { setError('Chọn đáp án đúng cho từng câu hỏi.'); return }
-      await onSave({ title: title.trim(), description, mode, kind, duration_seconds: Number(duration_seconds), hint, questions: kind === 'QUIZ' ? questions : [], due_at: new Date(due_at).toISOString() })
+      await onSave({ title: title.trim(), description, mode, kind, duration_seconds: Math.round(minutes * 60), hint, questions: kind === 'QUIZ' ? questions : [], due_at: new Date(due_at).toISOString() })
     } catch (err) { setError(courseErrorMessage(err)) } finally { setBusy(false) }
   }}>
     {error && <p className="error-banner" role="alert">{error}</p>}
@@ -29,7 +31,7 @@ export default function AssessmentEditor({ value, onSave, onClose }) {
     <div className="assessment-form-grid"><label>Loại bài<select value={form.kind} disabled={busy} onChange={(e) => { change('kind', e.target.value); if (e.target.value === 'QUIZ' && !form.questions.length) change('questions', [blankQuestion()]) }}><option value="QUIZ">Quiz trắc nghiệm</option><option value="TEXT">Tự luận / nộp file</option></select></label>
     <label>Chế độ<select value={form.mode} disabled={busy} onChange={(e) => change('mode', e.target.value)}><option value="PRACTICE">Ôn tập</option><option value="TEST">Kiểm tra</option></select></label>
     <label>Hạn nộp<input type="datetime-local" required value={form.due_at} disabled={busy} onChange={(e) => change('due_at', e.target.value)} /></label>
-    {form.kind === 'QUIZ' && <label>Thời lượng (phút)<input type="number" min={1} max={240} required value={form.duration_seconds / 60} disabled={busy} onChange={(e) => change('duration_seconds', e.target.value * 60)} /></label>}</div>
+    {form.kind === 'QUIZ' && <label>Thời lượng (phút)<input type="number" min={1} max={240} required value={form.duration_minutes} disabled={busy} onChange={(e) => change('duration_minutes', e.target.value)} /></label>}</div>
     <p className="assessment-policy">{form.mode === 'TEST' ? 'Một lượt làm/nộp. Bắt buộc toàn màn hình, ghi nhận chuyển tab và thoát toàn màn hình. Giáo viên quyết định xử lý. Không hỗ trợ AI.' : 'Có thể làm lại hoặc chỉnh sửa và nộp lại trước hạn. Không giám sát chuyển tab. Cho phép gợi ý ôn tập.'}</p>
     {form.mode === 'PRACTICE' && <label>Gợi ý ôn tập (tùy chọn)<textarea rows={2} maxLength={5000} value={form.hint} disabled={busy} onChange={(e) => change('hint', e.target.value)} /></label>}
     {form.kind === 'QUIZ' && <div className="assessment-question-editor">{form.questions.map((q, i) => <fieldset key={q.id} disabled={busy}><legend>Câu {i + 1}</legend><label>Nội dung câu hỏi<textarea required maxLength={3000} rows={2} value={q.prompt} onChange={(e) => question(i, 'prompt', e.target.value)} /></label>

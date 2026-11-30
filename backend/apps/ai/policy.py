@@ -15,7 +15,7 @@ def enforce_chat_policy(user, data):
     if user.role == 'STUDENT':
         # Locks are held only for local lifecycle updates, never for an LLM call.
         with transaction.atomic():
-            attempts = AssessmentAttempt.objects.select_for_update().select_related(
+            attempts = AssessmentAttempt.objects.select_for_update(of=('self',)).select_related(
                 'assessment__session__classroom__course').filter(
                 student=user, assessment__mode='TEST', status='DRAFT',
                 assessment__removed_at__isnull=True, assessment__is_published=True)

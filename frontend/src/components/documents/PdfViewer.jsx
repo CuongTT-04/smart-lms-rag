@@ -25,7 +25,7 @@ export default function PdfViewer({ document, onClose, onRename, onUnavailable, 
     function unavailable(message) {
       if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null }
       setUrl(''); setError(message)
-      onUnavailable(message)
+      onUnavailable?.(message)
     }
     function valid(status) {
       return status.policy_revision===revision && status.material_policy===document.material_policy &&
@@ -50,7 +50,7 @@ export default function PdfViewer({ document, onClose, onRename, onUnavailable, 
     async function load() {
       try {
         if (expectedVersionId && version !== expectedVersionId) {
-          onUnavailable('Nguồn trích dẫn đã thay đổi phiên bản.');return
+          onUnavailable?.('Nguồn trích dẫn đã thay đổi phiên bản.');return
         }
         const blob=await materialPdf(document.document_id,false,controller.signal,preferCurrent ? version : undefined,...(expectedVersionId ? [expectedVersionId] : []))
         if (controller.signal.aborted || !await check()) return

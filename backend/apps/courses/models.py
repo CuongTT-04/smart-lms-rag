@@ -109,10 +109,6 @@ class CourseMember(models.Model):
 
 
 class AccessPolicy(models.Model):
-    class AccessType(models.TextChoices):
-        FREE = "FREE", "Free"
-        PAID = "PAID", "Paid"
-
     class Visibility(models.TextChoices):
         PUBLIC = "PUBLIC", "Public"
         PRIVATE = "PRIVATE", "Private"
@@ -120,18 +116,10 @@ class AccessPolicy(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     course = models.OneToOneField(Course, on_delete=models.CASCADE, related_name="access_policy")
     visibility = models.CharField(max_length=7, choices=Visibility.choices, default=Visibility.PRIVATE)
-    access_type = models.CharField(max_length=4, choices=AccessType.choices, default=AccessType.FREE)
-    price = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     require_class_code = models.BooleanField(default=True)
     require_approval = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        constraints = [models.CheckConstraint(
-            condition=(models.Q(access_type="FREE", price=0) | models.Q(access_type="PAID", price__gt=0)),
-            name="courses_valid_access_price",
-        )]
 
 
 class ActiveClassroomManager(models.Manager):

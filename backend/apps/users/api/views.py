@@ -23,7 +23,8 @@ from rest_framework_simplejwt.utils import get_md5_hash_password
 from apps.users.authentication import issue_refresh_token, validate_token_auth_version
 from apps.users.csrf import enforce_csrf_and_origin
 from apps.users.email_verification import (
-    EmailVerificationRateLimited, confirm_email_verification, send_email_verification,
+    EmailVerificationDeliveryError, EmailVerificationRateLimited,
+    confirm_email_verification, send_email_verification,
 )
 from apps.users.models import User
 from apps.users.avatars import upload_avatar
@@ -108,7 +109,7 @@ class EmailVerificationSendView(APIView):
         operation_id="users_email_verification_send", tags=["Authentication"],
         summary="Gửi lại liên kết xác minh email", request=None,
         description="Gửi liên kết xác minh dùng một lần (hạn 24 giờ) tới email đang lưu trên server. Giới hạn 3 lần/giờ và cách nhau 60 giây.",
-        responses={200: EmailVerificationSendResponseSerializer, 400: EMAIL_VERIFICATION_BAD_REQUEST, 401: UNAUTHORIZED, 429: DetailSerializer},
+        responses={200: EmailVerificationSendResponseSerializer, 400: EMAIL_VERIFICATION_BAD_REQUEST, 401: UNAUTHORIZED, 429: DetailSerializer, 503: DetailSerializer},
     )
     def post(self, request):
         try:
@@ -117,6 +118,8 @@ class EmailVerificationSendView(APIView):
             response = Response({"detail": error.detail}, status=status.HTTP_429_TOO_MANY_REQUESTS)
             response["Retry-After"] = str(error.retry_after)
             return response
+        except EmailVerificationDeliveryError as error:
+            return Response({"detail": error.detail}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except DjangoValidationError as error:
             raise ValidationError(error.message_dict) from error
         detail = (

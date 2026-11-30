@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useHistoryState } from '../hooks/useHistoryState'
+import { useOverlayLayer } from '../utils/overlayManager'
 import CustomSelect from '../components/CustomSelect'
 import TeacherClassrooms from '../components/TeacherClassrooms'
 import ClassroomWorkspace from '../components/ClassroomWorkspace'
@@ -147,10 +149,45 @@ export default function TeacherHomePage({ user, onLogout, onUserUpdated, onSessi
     setNotice('')
   }
 
+  const sidebarRef = useRef(null)
+  const mainRef = useRef(null)
+  const restoreNavFocusRef = useRef(true)
+  useOverlayLayer({
+    active: mobileNav,
+    elementRef: sidebarRef,
+    trapRef: sidebarRef,
+    lockScroll: true,
+    inertMode: 'target',
+    inertTarget: () => mainRef.current,
+    onEscape: () => setMobileNav(false),
+    focusSelector: 'a[href], button:not(:disabled)',
+    initialFocusSelector: 'button',
+    restoreFocusRef: restoreNavFocusRef,
+  })
+  useEffect(() => {
+    if (!mobileNav) return
+    restoreNavFocusRef.current = true
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 760px)') : null
+    function onChange(event) {
+      if (!event.matches) { restoreNavFocusRef.current = false; setMobileNav(false) }
+    }
+    if (media?.addEventListener) media.addEventListener('change', onChange)
+    else media?.addListener?.(onChange)
+    return () => {
+      if (media?.removeEventListener) media.removeEventListener('change', onChange)
+      else media?.removeListener?.(onChange)
+    }
+  }, [mobileNav])
+
+  function openMobileNav() {
+    if (typeof window.matchMedia === 'function' && !window.matchMedia('(max-width: 760px)').matches) return
+    setMobileNav(true)
+  }
+
   return (
     <TeachingAccessContext.Provider value={{ allowed, reason: teachingReason }}>
     <main className="teacher-app">
-      <aside className={`teacher-sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+      <aside ref={sidebarRef} className={`teacher-sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
         <div className="sidebar-brand"><Sun size={31} className="brand-sun" aria-hidden="true" />OHAYO<span className="brand-period">.</span></div>
         <nav aria-label="Điều hướng giáo viên">
           <button className={view === 'overview' ? 'active' : ''} type="button" onClick={() => navigate('overview')}><Home size={19} /> Tổng quan</button>
@@ -162,9 +199,9 @@ export default function TeacherHomePage({ user, onLogout, onUserUpdated, onSessi
       </aside>
       {mobileNav && <button className="nav-backdrop" type="button" aria-label="Đóng menu" onClick={() => setMobileNav(false)} />}
 
-      <div className="teacher-main">
+      <div ref={mainRef} className="teacher-main">
         <header className="teacher-topbar">
-          <button className="icon-button mobile-menu" type="button" aria-label="Mở menu" onClick={() => setMobileNav(true)}><Menu size={22} /></button>
+          <button className="icon-button mobile-menu" type="button" aria-label="Mở menu" aria-expanded={mobileNav} onClick={openMobileNav}><Menu size={22} /></button>
           <div><span className="topbar-eyebrow">KHÔNG GIAN GIẢNG DẠY</span><strong>{view === 'overview' ? 'Tổng quan' : view === 'courses' ? 'Khóa học' : view === 'classrooms' ? 'Lớp học' : 'Tài khoản'}</strong></div>
           <HeaderProfile user={user} onAccount={() => navigate('account')} />
         </header>
@@ -240,15 +277,29 @@ function CreateCourseModal({ onClose, onCreated }) {
   const [values, setValues] = useState({ title: '', description: '' })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const layer = useRef(null)
+  const dialog = useRef(null)
+  const lock = useRef(false)
+  useOverlayLayer({
+    elementRef: layer,
+    trapRef: dialog,
+    lockScroll: true,
+    inertMode: 'siblings',
+    onEscape: onClose,
+    canEscape: () => !lock.current && !pending,
+    focusSelector: 'button:not(:disabled), input:not(:disabled), textarea:not(:disabled)',
+    initialFocusSelector: 'input',
+  })
   async function submit(event) {
     event.preventDefault()
+    if (lock.current) return
     if (!allowed) { setError(reason); return }
     if (!values.title.trim()) { setError('Vui lòng nhập tên khóa học.'); return }
-    setPending(true); setError('')
+    lock.current = true; setPending(true); setError('')
     try { onCreated(await createCourse({ title: values.title.trim(), description: values.description })) }
-    catch (requestError) { setError(courseErrorMessage(requestError)); setPending(false) }
+    catch (requestError) { setError(courseErrorMessage(requestError)); setPending(false); lock.current = false }
   }
-  return <div className="modal-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="form-modal" role="dialog" aria-modal="true" aria-labelledby="create-course-title"><button className="icon-button modal-close" type="button" onClick={onClose} aria-label="Đóng"><X size={20} /></button><span className="modal-icon"><BookOpen size={22} /></span><h2 id="create-course-title">Tạo khóa học mới</h2><p>Khóa học được tạo ở trạng thái bản nháp.</p><form onSubmit={submit}><label><span className="form-field-caption">Tên khóa học <span>*</span></span><input autoFocus maxLength={255} value={values.title} onChange={(event) => setValues({ ...values, title: event.target.value })} placeholder="Ví dụ: Lập trình Python căn bản" /></label><label>Mô tả<textarea rows="4" value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} placeholder="Giới thiệu ngắn về nội dung khóa học" /></label>{error && <div className="error-banner" role="alert"><AlertCircle size={18} />{error}</div>}<div className="modal-actions"><button className="outline-button" type="button" onClick={onClose}>Hủy</button><button className="solid-button" disabled={pending} type="submit">{pending ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />} Tạo khóa học</button></div></form></section></div>
+  return createPortal(<div ref={layer} className="modal-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) onClose() }}><section ref={dialog} className="form-modal" role="dialog" aria-modal="true" aria-labelledby="create-course-title"><button className="icon-button modal-close" type="button" disabled={pending} onClick={onClose} aria-label="Đóng"><X size={20} /></button><span className="modal-icon"><BookOpen size={22} /></span><h2 id="create-course-title">Tạo khóa học mới</h2><p>Khóa học được tạo ở trạng thái bản nháp.</p><form onSubmit={submit}><label><span className="form-field-caption">Tên khóa học <span>*</span></span><input autoFocus maxLength={255} disabled={pending} value={values.title} onChange={(event) => setValues({ ...values, title: event.target.value })} placeholder="Ví dụ: Lập trình Python căn bản" /></label><label>Mô tả<textarea rows="4" disabled={pending} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} placeholder="Giới thiệu ngắn về nội dung khóa học" /></label>{error && <div className="error-banner" role="alert"><AlertCircle size={18} />{error}</div>}<div className="modal-actions"><button className="outline-button" type="button" disabled={pending} onClick={onClose}>Hủy</button><button className="solid-button" disabled={pending} type="submit">{pending ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />} Tạo khóa học</button></div></form></section></div>, document.body)
 }
 
 function CourseDetail({ course, members, onBack, onUpdated, onRefreshMembers, onError, onNotice, onOpenClassroom }) {

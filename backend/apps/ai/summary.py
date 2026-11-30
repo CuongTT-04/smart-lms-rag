@@ -4,6 +4,7 @@ from datetime import timedelta
 import re
 from uuid import uuid4
 
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 from apps.documents.exceptions import DocumentError
@@ -281,7 +282,15 @@ def advance_summary(user, task_id, runtime=None):
                     raise DocumentError('SUMMARY_SOURCE_INCOMPLETE', 'Chưa tổng hợp được nội dung từ nguồn.', 503)
                 current.save()
             return descriptor(owned_task(user, current.pk))
+    except PermissionDenied:
+        SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(
+            status='PENDING', lease_token=None, lease_expires_at=None)
+        raise
     except Exception as error:
+        if isinstance(error, DocumentError) and error.code in ('AI_NOT_ALLOWED', 'AUTH_REQUIRED', 'NOT_FOUND'):
+            SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(
+                status='PENDING', lease_token=None, lease_expires_at=None)
+            raise
         code = getattr(error, 'code', 'SUMMARY_GENERATION_FAILED')
         safe = code if code in ('GENERATION_BUSY', 'GENERATION_CONFIG_MISMATCH', 'GENERATION_UNAVAILABLE',
             'SUMMARY_SOURCE_INCOMPLETE', 'SCOPE_CHANGED', 'CHAT_SUPERSEDED',

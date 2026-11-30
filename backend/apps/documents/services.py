@@ -112,7 +112,7 @@ def remove_document(user,document):
 def set_publication(user,document,published,version_id=None):
     if type(published) is not bool:raise DocumentError("INVALID_PUBLICATION","Provide is_published as boolean.",400)
     with transaction.atomic():
-        locked=KnowledgeDocument.objects.select_for_update().select_related("course").get(pk=document.pk,removed_at__isnull=True)
+        locked=KnowledgeDocument.objects.select_for_update(of=("self",)).select_related("course").get(pk=document.pk,removed_at__isnull=True)
         user.refresh_from_db();require_access(user,locked.course,manage=True)
         if published:
             if not version_id:raise DocumentError("VERSION_REQUIRED","Select a version to publish.",400)
@@ -132,7 +132,7 @@ def set_material_policy(user,document,policy,revision):
     if policy not in {"PROTECTED","PUBLIC_DOWNLOAD"} or type(revision) is not int:
         raise DocumentError("INVALID_POLICY","Provide policy and current policy_revision.",400)
     with transaction.atomic():
-        locked=KnowledgeDocument.objects.select_for_update().select_related("course").get(pk=document.pk,removed_at__isnull=True)
+        locked=KnowledgeDocument.objects.select_for_update(of=("self",)).select_related("course").get(pk=document.pk,removed_at__isnull=True)
         user.refresh_from_db();require_access(user,locked.course,manage=True)
         if locked.policy_revision!=revision:raise DocumentError("POLICY_CONFLICT","Policy changed; refresh before retrying.",409)
         if locked.material_policy!=policy:

@@ -130,8 +130,10 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                     return self.reply(413, {'code': 'REQUEST_TOO_LARGE'})
                 data = json.loads(self.rfile.read(length))
                 required = {'question', 'mode', 'contexts', 'exercise', 'config'}
-                if not isinstance(data, dict) or not required.issubset(data) or set(data)-required-{'history','history_protocol','tutoring'}:
+                if not isinstance(data, dict) or not required.issubset(data):
                     raise ValueError('Invalid fields')
+                if set(data) - required - {'history', 'history_protocol', 'tutoring'}:
+                    return self.reply(400, {'code': 'UNSUPPORTED_FIELDS'})
                 if 'tutoring' in data:
                     from apps.ai.rag.tutoring import validate_tutoring
                     validate_tutoring(data['tutoring'])

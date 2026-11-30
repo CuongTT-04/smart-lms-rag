@@ -57,6 +57,24 @@ describe('authentication lifecycle', () => {
     await waitFor(() => expect(screen.getByLabelText('Tên đăng nhập')).toBeVisible())
   })
 
+  it('returns to login on logout when currentUser resolves null after session expiry', async () => {
+    currentUser.mockResolvedValueOnce(user).mockResolvedValueOnce(null)
+    logout.mockRejectedValueOnce({ status: 401 })
+    render(<App />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }))
+    await waitFor(() => expect(screen.getByLabelText('Tên đăng nhập')).toBeVisible())
+  })
+
+  it('shows accurate notice from session-expired custom event detail', async () => {
+    currentUser.mockResolvedValueOnce(user)
+    render(<App />)
+    await screen.findByRole('button', { name: 'Hồ sơ cá nhân' })
+    window.dispatchEvent(new CustomEvent('ohayo:session-expired', {
+      detail: { notice: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' },
+    }))
+    expect(await screen.findByText('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')).toBeVisible()
+  })
+
   it('shows a connection error when session lookup is unavailable', async () => {
     currentUser.mockRejectedValueOnce({ status: 0 })
     render(<App />)

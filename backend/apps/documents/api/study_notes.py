@@ -114,15 +114,14 @@ class StudyNotesView(DocumentAPIView):
         return Response(payload, headers={'Cache-Control': 'private, no-store'})
 
     def notify_report(self, request, document, report):
-        from apps.notifications.events import owners, scope
+        from apps.notifications.events import owners, permitted_admins, scope
         from apps.notifications.services import notify
-        from apps.users.models import User
         session = document.session
         context = {**scope(document.course, session.classroom if session else None, session), 'document_id': str(document.pk)}
         event = str(uuid.uuid4())
         notify(event_id=event, recipients=owners(document.course), actor=request.user, kind='MATERIAL_REPORTED',
                title='Có báo cáo về học liệu', body=report['reason'], context=context)
-        notify(event_id=event, recipients=User.objects.filter(role='ADMIN', is_active=True).values_list('pk', flat=True),
+        notify(event_id=event, recipients=permitted_admins('documents.view_material_report'),
                actor=request.user, kind='MATERIAL_REPORTED', title='Có báo cáo về học liệu', body=report['reason'], context={'admin': True, 'report': {
                    'document_id': str(document.pk), 'document_title': document.title, 'course_title': document.course.title,
                    'reporter': request.user.full_name or request.user.username, 'reason': report['reason'], 'opinion': report['opinion']}})

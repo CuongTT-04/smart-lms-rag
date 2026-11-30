@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useHistoryState } from '../hooks/useHistoryState'
+import { useOverlayLayer } from '../utils/overlayManager'
 import {
   AlertCircle, ArrowLeft, BookOpen, Check, ChevronRight, CircleUserRound,
   DoorOpen, GraduationCap, Home, LayoutGrid, LoaderCircle, LogOut, Menu, Sun, X,
@@ -119,9 +120,44 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
     try { await onLogout() } catch (requestError) { setError(authErrorMessage(requestError)) } finally { setPendingLogout(false) }
   }
 
+  const sidebarRef = useRef(null)
+  const mainRef = useRef(null)
+  const restoreNavFocusRef = useRef(true)
+  useOverlayLayer({
+    active: mobileNav,
+    elementRef: sidebarRef,
+    trapRef: sidebarRef,
+    lockScroll: true,
+    inertMode: 'target',
+    inertTarget: () => mainRef.current,
+    onEscape: () => setMobileNav(false),
+    focusSelector: 'a[href], button:not(:disabled)',
+    initialFocusSelector: 'button',
+    restoreFocusRef: restoreNavFocusRef,
+  })
+  useEffect(() => {
+    if (!mobileNav) return
+    restoreNavFocusRef.current = true
+    const media = typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 760px)') : null
+    function onChange(event) {
+      if (!event.matches) { restoreNavFocusRef.current = false; setMobileNav(false) }
+    }
+    if (media?.addEventListener) media.addEventListener('change', onChange)
+    else media?.addListener?.(onChange)
+    return () => {
+      if (media?.removeEventListener) media.removeEventListener('change', onChange)
+      else media?.removeListener?.(onChange)
+    }
+  }, [mobileNav])
+
+  function openMobileNav() {
+    if (typeof window.matchMedia === 'function' && !window.matchMedia('(max-width: 760px)').matches) return
+    setMobileNav(true)
+  }
+
   return (
     <main className="student-app">
-      <aside className={`student-sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
+      <aside ref={sidebarRef} className={`student-sidebar ${mobileNav ? 'sidebar-open' : ''}`}>
         <div className="sidebar-brand"><Sun size={31} className="brand-sun" aria-hidden="true" />OHAYO<span className="brand-period">.</span></div>
         <nav aria-label="Điều hướng học viên">
           <button className={view === 'overview' ? 'active' : ''} type="button" onClick={() => navigate('overview')}><Home size={19} /> Tổng quan</button>
@@ -133,9 +169,9 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
       </aside>
       {mobileNav && <button className="nav-backdrop" type="button" aria-label="Đóng menu" onClick={() => setMobileNav(false)} />}
 
-      <div className="student-main">
+      <div ref={mainRef} className="student-main">
         <header className="student-topbar">
-          <button className="icon-button mobile-menu" type="button" aria-label="Mở menu" onClick={() => setMobileNav(true)}><Menu size={22} /></button>
+          <button className="icon-button mobile-menu" type="button" aria-label="Mở menu" aria-expanded={mobileNav} onClick={openMobileNav}><Menu size={22} /></button>
           <div><span className="topbar-eyebrow">KHÔNG GIAN HỌC TẬP</span><strong>{view === 'overview' ? 'Tổng quan' : view === 'courses' ? 'Khóa học của tôi' : view === 'join' ? 'Tham gia lớp' : 'Tài khoản'}</strong></div>
           <HeaderProfile user={user} onAccount={() => navigate('account')} />
         </header>
