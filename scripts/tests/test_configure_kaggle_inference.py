@@ -17,17 +17,19 @@ class ConfigureKaggleTests(unittest.TestCase):
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         return module
 
-    def run_config(self, replicas, memory=False, capabilities=None):
+    def run_config(self, replicas, memory=False, capabilities=None, serving=None, extra_args=()):
         module=self.module()
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             env=root/'.env';env.write_text('AI_INFERENCE_TOKEN='+'x'*40+'\nKEEP_ME=yes\n')
             before=env.read_bytes()
             config=json.loads((ROOT/'backend/config/ai/kaggle-dual-gpu.json').read_text())
-            response=io.BytesIO(json.dumps({'ready':True,'replicas':replicas,'config':config,'capabilities':capabilities or []}).encode())
+            response=io.BytesIO(json.dumps({'ready':True,'replicas':replicas,'config':config,
+                'capabilities':capabilities or [], 'serving':serving or {}}).encode())
             output=io.StringIO()
             with patch.object(module,'ROOT',root), patch.object(module,'build_opener',return_value=SimpleNamespace(open=lambda *a,**kw:response)), \
-                    patch('sys.argv',['configure','--url','https://example.test','--dual-gpu','--use-env-token']+(['--chat-memory'] if memory else [])),contextlib.redirect_stdout(output):
+                    patch('sys.argv',['configure','--url','https://example.test','--dual-gpu','--use-env-token']
+                          +(['--chat-memory'] if memory else [])+list(extra_args)),contextlib.redirect_stdout(output):
                 status=module.main()
             self.assertNotIn('x'*40,output.getvalue())
             return status,env.read_bytes(),before,(root/'backend/config/ai/kaggle-dual-gpu.json').exists()
@@ -54,3 +56,18 @@ class ConfigureKaggleTests(unittest.TestCase):
         status, _, _, exists = self.run_config(2, memory=True, capabilities=['chat_history_v1'])
         self.assertEqual(status,0)
         self.assertTrue(exists)
+
+    def test_pilot_flag_written_only_after_matching_adapter(self):
+        adapter_hash = 'a'*64
+        args = ('--expected-adapter-sha256', adapter_hash, '--qa-rerank', '1')
+        identities = [dict(arm='tuned_rag', device=f'cuda:{i}', adapter_sha256=adapter_hash,
+                           active_adapter='default', tensor_values_match=True,
+                           tokenizer_matches_training=True) for i in range(2)]
+        status, env, before, exists = self.run_config(2, extra_args=args)
+        self.assertEqual((status, env, exists), (1, before, False))
+        serving = dict(arm='tuned_rag', replicas=identities)
+        status, env, _, exists = self.run_config(2, serving=serving, extra_args=args)
+        self.assertEqual((status, exists), (0, True))
+        self.assertIn(b'AI_QA_RERANK=1', env)
+        status, env, before, exists = self.run_config(2, serving=serving, extra_args=(*args, '--check-only'))
+        self.assertEqual((status, env, exists), (0, before, False))

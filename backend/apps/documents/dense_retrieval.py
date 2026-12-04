@@ -17,7 +17,7 @@ def _dense_scope(scope):
 
 
 def retrieve_dense_authorized(user, query, scope, index, embedding, *, catalog, top_k=5,
-                              include_procedure_continuations=False):
+                              include_procedure_continuations=False, qa_reranker=None):
     """Use only an authenticated user and operator-loaded index/catalog.
 
     Keep B's preview flag on the captured scope; A receives no client allowlist.
@@ -51,4 +51,5 @@ def retrieve_dense_authorized(user, query, scope, index, embedding, *, catalog, 
                 raise
 
     return retrieve_authorized(user, query, scope, BoundProvider(), top_k, catalog=catalog,
-                               include_procedure_continuations=include_procedure_continuations)
+                               include_procedure_continuations=include_procedure_continuations,
+                               qa_reranker=qa_reranker)
