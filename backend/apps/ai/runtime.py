@@ -18,6 +18,7 @@ class ChatRuntime:
     catalog: dict
     config: dict
     generate: Callable
+    qa_reranker: object | None = None
 
 
 def setting(name, default=''):
@@ -32,7 +33,8 @@ def get_runtime():
             str(Path(setting('AI_INDEX_DIRECTORY'))/'current.json')]
         import hashlib
         revision=hashlib.sha256()
-        revision.update(str((paths,setting('AI_GENERATOR'),setting('AI_CATALOG_MANIFESTS'))).encode())
+        revision.update(str((paths,setting('AI_GENERATOR'),setting('AI_CATALOG_MANIFESTS'),
+                             setting('AI_QA_RERANK'))).encode())
         for path in paths:revision.update(Path(path).read_bytes())
     except (OSError,ValueError):
         return _load_runtime('not-ready')
@@ -102,7 +104,12 @@ def _load_runtime(revision):
         if len(rows) != len(catalog) or any(asdict(catalog[row['chunk_id']]) != row for row in rows):
             raise ValueError('Index/catalog mismatch')
         if pointer_path.read_bytes()!=pointer_bytes:raise ValueError('Index changed during load; retry')
-        return ChatRuntime(index, _embedding_service(json.dumps(embedding_config.__dict__,sort_keys=True)), catalog, config, generate)
+        qa_reranker = None
+        if str(setting('AI_QA_RERANK')).strip().lower() in {'1', 'true'}:
+            from apps.ai.retrieval.reranker import QAReranker
+            qa_reranker = QAReranker(catalog)
+        return ChatRuntime(index, _embedding_service(json.dumps(embedding_config.__dict__,sort_keys=True)),
+                           catalog, config, generate, qa_reranker)
     except Exception as exc:
         raise DocumentError('RETRIEVAL_UNAVAILABLE', 'Chỉ mục học liệu chưa sẵn sàng.', 503) from exc
 
