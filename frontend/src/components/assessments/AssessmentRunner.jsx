@@ -4,12 +4,14 @@ import VideoDialog from '../videos/VideoDialog'
 import FilePicker from '../FilePicker'
 import { assessmentWrite, downloadAssessmentFile, getAssessment, saveAssessmentDraft } from '../../services/assessment.service'
 import { courseErrorMessage } from '../../services/course.service'
+import { useHistoryState } from '../../hooks/useHistoryState'
 
 import { dateLabel, correctIds, answerIds } from './assessmentUtils'
 const remainingLabel = (seconds) => `${Math.floor(Math.max(0, seconds)/60).toString().padStart(2, '0')}:${Math.max(0, seconds % 60).toString().padStart(2, '0')}`
 
 export default function AssessmentRunner({ path, info, onRefresh, onTestActive, onRequestAssistance }) {
-  const [attempt, setAttempt] = useState(null)
+  const [requestedAttempt] = useHistoryState(`assessment.${info.id}.attempt`, null)
+  const [attempt, setAttempt] = useState(() => info.attempts?.find(item => item.id === requestedAttempt && item.status === 'SUBMITTED') || null)
   const [answers, setAnswers] = useState({})
   const [text, setText] = useState('')
   const [file, setFile] = useState(null)

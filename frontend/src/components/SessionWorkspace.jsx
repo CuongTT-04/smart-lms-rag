@@ -6,7 +6,7 @@ import CourseDocuments from './documents/CourseDocuments'
 import SessionAssistant from './ai/SessionAssistant'
 import AyoAvatar from './ai/AyoAvatar'
 import CitationViewer from './ai/CitationViewer'
-import { courseErrorMessage, updateClassroomSession } from '../services/course.service'
+import { courseErrorMessage, rememberStudySession, updateClassroomSession } from '../services/course.service'
 import '../session-workspace.css'
 import { useHistoryState } from '../hooks/useHistoryState'
 import NotificationBell from './notifications/NotificationBell'
@@ -21,6 +21,12 @@ function SidebarSection({ open, children }) {
 }
 
 export default function SessionWorkspace({ course, room, session, onBack, onSaved, canManage = true }) {
+  useEffect(() => {
+    if (canManage) return
+    const controller = new AbortController()
+    rememberStudySession(session.id, controller.signal).catch(() => { /* Reading the lesson remains available if the optional bookmark cannot be saved. */ })
+    return () => controller.abort()
+  }, [session.id, canManage])
   const [title, setTitle] = useState(session.title)
   const [draft, setDraft] = useState(session.title)
   const [renaming, setRenaming] = useState(false)
@@ -62,7 +68,7 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
     Promise.resolve().then(() => refreshVideos(controller.signal))
     return () => controller.abort()
   }, [section, refreshVideos])
-  const [assistant, setAssistant] = useState(false)
+  const [assistant, setAssistant] = useHistoryState(`session.${session.id}.assistant`, false)
   const [assistantActions, setAssistantActions] = useState(null)
   const [citation, setCitation] = useState(null)
   const [exercise, setExercise] = useState(null)

@@ -12,7 +12,8 @@ from ..prompts.guarded import (GUARDED_SYSTEM, GUARDED_MODES,
                                ROUTED_QA_SYSTEM, ROUTED_QA_MODES, qa_style,
                                FROZEN_BASELINE_SYSTEM, FROZEN_BASELINE_QA,
                                FROZEN_BASELINE_CHOICE, FROZEN_BASELINE_TRUTH,
-                               EFFICIENT_QA_SYSTEM, EFFICIENT_QA_MODE)
+                               EFFICIENT_QA_SYSTEM, EFFICIENT_QA_MODE,
+                               GENERAL_KNOWLEDGE_SYSTEM, GENERAL_KNOWLEDGE_MODE)
 from ..providers.base import GenerationError
 
 
@@ -26,6 +27,13 @@ class PreparedPrompt:
 
 
 def build_messages(question, mode, contexts, exercise, *, prompt_version="bounded_guidance"):
+    if mode == "general":
+        if contexts or exercise is not None:
+            raise GenerationError("INVALID_REQUEST", "General knowledge mode does not accept evidence or exercise context.")
+        return (
+            {"role": "system", "content": GENERAL_KNOWLEDGE_SYSTEM + "\n\n" + GENERAL_KNOWLEDGE_MODE},
+            {"role": "user", "content": json.dumps({"question": question, "mode": "general"}, ensure_ascii=False)},
+        )
     # Only validated public evidence/exercise fields can enter the prompt.
     evidence = [{**asdict(context), "citation_label": index}
                 for index, context in enumerate(contexts, 1)]
@@ -93,6 +101,11 @@ def _count_tokens(provider, messages):
 
 
 def prepare_prompt(*, question, mode, contexts, exercise, config, provider):
+    if mode == "general":
+        messages = build_messages(question, "general", (), None, prompt_version=config.prompt_version)
+        count = _count_tokens(provider, messages)
+        payload = json.dumps(messages, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        return PreparedPrompt(messages, (), (), count, hashlib.sha256(payload.encode("utf-8")).hexdigest())
     if config.prompt_version == "efficient_grounded":
         # Count once when all ranked chunks fit; fall back to whole-chunk budgeting.
         selected = tuple(contexts[:config.max_sources])

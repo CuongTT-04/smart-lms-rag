@@ -31,7 +31,7 @@ def public_exercise(value):
         question='\n'.join(p for p in (value.get('title'), value.get('description')) if p))
 
 
-def start_gateway(pipeline, token, public_config, *, port=8765, identity_provider=None):
+def start_gateway(pipeline, token, public_config, *, port=8765, identity_provider=None, handler_wrapper=None):
     if not isinstance(token, str) or len(token) < 32 or not token.isascii() or any(c.isspace() for c in token):
         raise ValueError('Use a random ASCII token of at least 32 characters')
     pipelines = tuple(pipeline) if isinstance(pipeline, (list, tuple)) else (pipeline,)
@@ -113,7 +113,7 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                     self.reply(200, {'ready': not draining, 'busy': count == len(pipelines),
                         'replicas': len(pipelines), 'in_flight': count, 'config': public_config,
                         **identity,
-                        'capabilities': ['diagnosed_hint_v1', 'staged_hint_v1', 'chat_history_v1', 'validation_details_v1', 'citation_retry_v1', 'inline_citations_v1', 'structured_citations_v1', 'qa_completeness_v1', 'qa_atomic_evidence_v1', 'qa_source_descriptions_v1', 'qa_source_selection_v1', 'coherent_summary_v1', 'summary_topic_paragraphs_v1', 'summary_validation_details_v1', 'summary_text_grammar_v1', 'summary_json_quotes_v1']})
+                        'capabilities': ['diagnosed_hint_v1', 'staged_hint_v1', 'chat_history_v1', 'general_knowledge_v1', 'validation_details_v1', 'citation_retry_v1', 'inline_citations_v1', 'structured_citations_v1', 'qa_completeness_v1', 'qa_atomic_evidence_v1', 'qa_source_descriptions_v1', 'qa_source_selection_v1', 'coherent_summary_v1', 'summary_topic_paragraphs_v1', 'summary_validation_details_v1', 'summary_text_grammar_v1', 'summary_json_quotes_v1']})
                 else:
                     self.reply(404, {'code': 'NOT_FOUND'})
 
@@ -151,9 +151,11 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                 if data['config'] != public_config:
                     return self.reply(409, {'code': 'CONFIG_MISMATCH'})
                 if (not isinstance(data['question'], str) or not 0 < len(data['question']) <= 8000
-                        or data['mode'] not in ('qa', 'hint') or not isinstance(data['contexts'], list)
+                        or data['mode'] not in ('qa', 'hint', 'general') or not isinstance(data['contexts'], list)
                         or len(data['contexts']) > 100):
                     raise ValueError('Invalid request')
+                if data['mode'] == 'general' and (data['contexts'] or data['exercise'] is not None or has_history or 'tutoring' in data):
+                    raise ValueError('Invalid general mode request')
                 exercise = public_exercise(data['exercise'])
             except (ValueError, TypeError, KeyError, UnicodeError):
                 return self.reply(400, {'code': 'INVALID_REQUEST'})
@@ -225,7 +227,7 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
             finally:
                 locks[index].release()
 
-    server = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    server = ThreadingHTTPServer(('127.0.0.1', port), handler_wrapper(Handler) if handler_wrapper else Handler)
     server.daemon_threads = True
     server.wait_idle = wait_idle
     server.busy_count = busy_count

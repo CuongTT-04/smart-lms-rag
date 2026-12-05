@@ -206,6 +206,12 @@ class ClassroomSession(models.Model):
         ordering = ['position', 'created_at', 'id']
 
 
+class StudentStudyVisit(models.Model):
+    student = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='last_study_visit')
+    session = models.ForeignKey(ClassroomSession, on_delete=models.SET_NULL, null=True)
+    opened_at = models.DateTimeField(auto_now=True)
+
+
 from .announcement_storage import announcement_storage
 
 

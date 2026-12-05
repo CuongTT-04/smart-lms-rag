@@ -65,6 +65,7 @@ export function chatErrorMessage(error) {
     OUT_OF_MEMORY: 'Dịch vụ AI thiếu bộ nhớ xử lý. Vui lòng thử lại sau.',
     GENERATION_CONFIG_MISMATCH: 'Cấu hình trợ lý AI chưa đồng bộ với Kaggle. Vui lòng liên hệ người quản trị.',
     CONVERSATION_BUSY: 'Phiên chat đang xử lý một câu hỏi. Vui lòng đợi.',
+    CONTEXT_REQUIRED: 'Chưa xác định được đối tượng bạn đang hỏi. Hãy nêu rõ tên bộ phận hoặc chủ đề trong câu hỏi.',
     CHAT_SUPERSEDED: 'Lượt hỏi đã hết hiệu lực. Vui lòng tải lại phiên chat.',
     MESSAGE_CONFLICT: 'Lượt hỏi đã được sử dụng. Vui lòng gửi lại câu hỏi.',
   }

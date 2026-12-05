@@ -3,11 +3,15 @@ import { createPortal } from 'react-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { markEscapeHandled } from '../utils/overlayManager'
 
-export default function CustomSelect({ children, value, onChange, disabled = false, id, name, 'aria-label': label }) {
+export default function CustomSelect({
+  children, value, onChange, disabled = false, id, name, 'aria-label': label,
+  placement = 'auto', align = 'left', fitContent = false, boundaryRef = null,
+}) {
   const generatedId = useId()
   const controlId = id || `select-${generatedId}`
   const listId = `${controlId}-options`
-  const options = Children.toArray(children).filter(isValidElement).map((child) => ({ value: child.props.value, label: child.props.children, disabled: !!child.props.disabled }))
+  const options = Children.toArray(children).filter(isValidElement).map((child) => ({ value: child.props.value, label: child.props.children, description: child.props.description, disabled: !!child.props.disabled }))
+  const hasDescriptions = options.some((option) => option.description)
   const selected = options.findIndex((option) => option.value === value)
   const [open, setOpen] = useState(false)
   const [visible, setVisible] = useState(false)
@@ -26,14 +30,54 @@ export default function CustomSelect({ children, value, onChange, disabled = fal
 
   function measure() {
     const rect = trigger.current.getBoundingClientRect()
-    const width = Math.min(rect.width, window.innerWidth - 24)
     const below = window.innerHeight - rect.bottom - 16
     const above = rect.top - 16
-    const desired = Math.min(320, options.length * 44 + 12)
-    const flip = below < desired && above > below
-    const maxHeight = Math.max(44, Math.min(320, flip ? above : below))
+    const desired = Math.min(320, options.reduce((height, option) => height + (option.description ? 64 : 44), 12))
+    const openUpward = placement === 'top' || (placement === 'auto' && below < desired && above > below)
+    const maxHeight = Math.max(44, Math.min(320, openUpward ? above : below))
     const fontSize = getComputedStyle(trigger.current).fontSize
-    setPosition({ fontSize, transformOrigin: flip ? 'bottom center' : 'top center', width, left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)), top: flip ? Math.max(12, rect.top - Math.min(desired, maxHeight) - 6) : rect.bottom + 6, maxHeight })
+    if (fitContent || placement === 'top' || align === 'right') {
+      const boundary = boundaryRef?.current?.getBoundingClientRect?.()
+      const hasBoundary = boundary && boundary.width > 0
+      const rightAnchor = rect.right || (rect.left + rect.width)
+      const horizontal = align === 'right'
+        ? (() => {
+            const minLeft = hasBoundary ? Math.max(12, boundary.left) : 12
+            const maxWidth = Math.min(Math.max(rect.width, rightAnchor - minLeft), window.innerWidth - 24)
+            const minWidth = Math.min(rect.width, maxWidth)
+            return {
+              width: fitContent ? 'max-content' : minWidth,
+              minWidth,
+              maxWidth,
+              right: Math.max(12, window.innerWidth - rightAnchor),
+            }
+          })()
+        : (() => {
+            const maxRight = hasBoundary ? Math.min(window.innerWidth - 12, boundary.right) : window.innerWidth - 12
+            const maxWidth = Math.min(Math.max(rect.width, maxRight - rect.left), window.innerWidth - 24)
+            const minWidth = Math.min(rect.width, maxWidth)
+            return {
+              width: fitContent ? 'max-content' : minWidth,
+              minWidth,
+              maxWidth,
+              left: Math.max(12, Math.min(rect.left, window.innerWidth - minWidth - 12)),
+            }
+          })()
+      const vertical = openUpward
+        ? { bottom: Math.max(12, window.innerHeight - rect.top + 6) }
+        : { top: rect.bottom + 6 }
+      const originX = align === 'right' ? 'right' : 'left'
+      setPosition({
+        fontSize,
+        transformOrigin: `${openUpward ? 'bottom' : 'top'} ${originX}`,
+        ...horizontal,
+        ...vertical,
+        maxHeight,
+      })
+      return
+    }
+    const width = Math.min(rect.width, window.innerWidth - 24)
+    setPosition({ fontSize, transformOrigin: openUpward ? 'bottom center' : 'top center', width, left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)), top: openUpward ? Math.max(12, rect.top - Math.min(desired, maxHeight) - 6) : rect.bottom + 6, maxHeight })
   }
   function show(index = selected) {
     if (disabled) return
@@ -97,6 +141,20 @@ export default function CustomSelect({ children, value, onChange, disabled = fal
   return <>
     <button ref={trigger} id={controlId} type="button" role="combobox" className="custom-select-trigger" aria-label={label} aria-expanded={expanded} aria-haspopup="listbox" aria-controls={expanded ? listId : undefined} aria-activedescendant={expanded && active >= 0 ? `${listId}-${active}` : undefined} disabled={disabled} onClick={() => expanded ? setOpen(false) : show()} onKeyDown={keyDown} onBlur={(event) => { if (!popup.current?.contains(event.relatedTarget)) setOpen(false) }}><span>{options[selected]?.label ?? 'Chọn một giá trị'}</span><ChevronDown size={17} aria-hidden="true" /></button>
     {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
-    {(expanded || visible) && createPortal(<div ref={popup} aria-hidden={!expanded} inert={!expanded} className={`custom-select-popup${expanded ? '' : ' is-closing'}`} style={position}><ul id={listId} role="listbox" aria-label={label}>{options.map((option, index) => <li key={option.value} id={`${listId}-${index}`} role="option" aria-selected={option.value === value} aria-disabled={option.disabled || undefined} className={active === index ? 'is-active' : ''} onPointerMove={() => { if (!option.disabled) setActive(index) }} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(index)}><span>{option.label}</span>{option.value === value && <Check size={17} aria-hidden="true" />}</li>)}</ul></div>, document.body)}
+    {(expanded || visible) && createPortal(<div ref={popup} aria-hidden={!expanded} inert={!expanded} className={`custom-select-popup${hasDescriptions ? ' has-descriptions' : ''}${fitContent ? ' is-flexible' : ''}${expanded ? '' : ' is-closing'}`} style={position}>
+      <ul id={listId} role="listbox" aria-label={label}>{options.map((option, index) => <li key={option.value} id={`${listId}-${index}`} role="option"
+        aria-label={option.description ? option.label : undefined}
+        aria-describedby={option.description ? `${listId}-${index}-description` : undefined}
+        aria-selected={option.value === value} aria-disabled={option.disabled || undefined}
+        className={active === index ? 'is-active' : ''}
+        onPointerMove={() => { if (!option.disabled) setActive(index) }}
+        onMouseDown={(event) => event.preventDefault()} onClick={() => choose(index)}>
+        {option.description ? <span className="custom-select-option-copy">
+          <span className="custom-select-option-title">{option.label}</span>
+          <span className="custom-select-option-description" id={`${listId}-${index}-description`}>{option.description}</span>
+        </span> : <span>{option.label}</span>}
+        {option.value === value && <Check size={17} aria-hidden="true" />}
+      </li>)}</ul>
+    </div>, document.body)}
   </>
 }

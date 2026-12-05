@@ -60,8 +60,8 @@ class ChatView(APIView):
         response.data={'request_id':request_id,'code':code,'message':message}
         return response
 
-    @extend_schema(tags=['AI'],operation_id='ai_chat',summary='Hỏi đáp học liệu và gợi ý ôn tập',
-        description='QA trả 200 hoặc 202 khi lượt hội thoại đang xử lý. Hint chỉ nhận bài PRACTICE và đề công khai. Summary tạo công việc 202, một tài liệu/tối đa 20 trang; dùng URL summaries để tiếp tục. TEST đang làm chặn AI. Lỗi index/Kaggle không phải thiếu căn cứ học liệu.',
+    @extend_schema(tags=['AI'],operation_id='ai_chat',summary='Hỏi đáp học liệu, kiến thức tổng quát và gợi ý ôn tập',
+        description='QA mặc định dùng học liệu (200/202). General tự chọn kiến thức tổng quát (UC-X04), không truy xuất học liệu hay trích dẫn giả. Hint chỉ nhận bài PRACTICE. Summary trả 202 (tối đa 20 trang). TEST đang làm chặn AI.',
         examples=[OpenApiExample('Gợi ý câu ôn tập', request_only=True, value={
             'mode':'hint', 'question':'Gợi ý cách đọc đề, không giải bài.',
             'course_id':'11111111-1111-4111-8111-111111111111',

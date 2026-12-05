@@ -588,6 +588,15 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.4; margin: 18px 0 15px; }
 .custom-select-popup [role=option][aria-selected=true] { background: #e8f3ec; color: #245b3e; font-weight: 600; }
 .custom-select-popup [role=option].is-active { background: #f0f5f1; outline: 1px solid #a9c6b4; outline-offset: -1px; }
 .custom-select-popup [role=option][aria-disabled=true] { opacity: .45; cursor: not-allowed; }
+.custom-select-popup.has-descriptions { border-radius: 12px; }
+.custom-select-popup.has-descriptions [role=option] { min-height: 64px; gap: 10px; border-radius: 8px; }
+.custom-select-option-copy { display: grid; gap: 3px; flex: 1; }
+.custom-select-option-title, .custom-select-option-description { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.custom-select-option-title { font-size: 1em; font-weight: 600; line-height: 1.5; }
+.custom-select-option-description { color: #718479; font-size: .85em; font-weight: 400; line-height: 1.5; }
+.custom-select-popup.is-flexible { box-sizing: border-box; }
+.custom-select-popup.is-flexible .custom-select-option-title,
+.custom-select-popup.is-flexible .custom-select-option-description { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; }
 .course-form .custom-select-trigger, .enrollment-filter .custom-select-trigger { width: 100%; }
 .join-status-filter .custom-select-trigger { min-width: 170px; font-size: 16px; }
 .my-courses-workspace { min-width: 0; }

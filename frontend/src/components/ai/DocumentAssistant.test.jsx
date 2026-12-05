@@ -2,15 +2,19 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import SessionAssistant from './SessionAssistant'
-import { listConversations, createConversation, getConversation, sendChat, sendChatFeedback } from '../../services/ai.service'
+import { listConversations, createConversation, getConversation, sendChat, sendChatFeedback, advanceSummaryTask, getSummaryTask } from '../../services/ai.service'
+import { documentStatus } from '../../services/document.service'
 
 vi.mock('../../services/ai.service', () => ({ listConversations: vi.fn(), createConversation: vi.fn(),
-  getConversation: vi.fn(), sendChat: vi.fn(), sendChatFeedback: vi.fn(), chatErrorMessage: () => 'Không thể tải hội thoại.' }))
+  getConversation: vi.fn(), sendChat: vi.fn(), sendChatFeedback: vi.fn(), advanceSummaryTask: vi.fn(), getSummaryTask: vi.fn(), chatErrorMessage: () => 'Không thể tải hội thoại.' }))
+vi.mock('../../services/document.service', () => ({ documentStatus: vi.fn() }))
 const scope = { course_id: 'course', classroom_id: 'room', session_id: 'lesson' }
 const result = { request_id: 'answer', conversation_id: 'conv', turn_id: 'turn', status: 'ANSWERED', answer: 'Đáp án đã lưu [1]',
   citations: [{ label: 1, document_id: 'doc', version_id: 'v', page_number: 1, document_title: 'PDF', excerpt: 'Nguồn' }], rating: 'LIKE', timing: {total_ms: 65000} }
 const detail = { id: 'conv', title: 'Câu hỏi cũ', turns: [{ id: 'turn', position: 1, question: 'Câu hỏi cũ', created_at: '2026-10-27T18:45:00Z', status: 'COMPLETED', result }], next_before: null }
 beforeEach(() => {
+  documentStatus.mockReset(); documentStatus.mockResolvedValue({ document_id: 'doc', version_id: 'v', published_version_id: 'v', page_count: 12 })
+  advanceSummaryTask.mockReset(); getSummaryTask.mockReset()
   vi.stubGlobal('matchMedia', () => ({ matches: true }))
   vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'message-uuid') })
   listConversations.mockReset(); listConversations.mockResolvedValue({ results: [], next_cursor: null })
@@ -18,6 +22,69 @@ beforeEach(() => {
   createConversation.mockReset(); createConversation.mockResolvedValue({ id: 'new-conv' })
   sendChat.mockReset(); sendChat.mockResolvedValue({ ...result, conversation_id: 'new-conv', turn_id: 'new-turn', request_id: 'new-answer' })
   sendChatFeedback.mockReset(); sendChatFeedback.mockImplementation(async (_id, rating) => ({ rating }))
+})
+
+it('switches the composer to summary pages through the mode selector and restores the chat draft', async () => {
+  render(<SessionAssistant scope={scope} documentId="doc" documentVersion="v" />)
+  const input = await screen.findByRole('textbox', { name: 'Câu hỏi cho ayo' })
+  await waitFor(() => expect(input).toBeEnabled())
+  await userEvent.type(input, 'Câu hỏi đang soạn')
+  expect(screen.queryByRole('button', { name: 'Tóm tắt học liệu' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('combobox', { name: 'Chế độ' }))
+  await userEvent.click(screen.getByRole('option', { name: /Tóm tắt học liệu/ }))
+  expect(await screen.findByLabelText('Từ trang PDF')).toBeVisible()
+  expect(screen.getByRole('combobox', { name: 'Chế độ' })).toHaveFocus()
+  expect(screen.getByLabelText('Đến trang PDF')).toBeVisible()
+  expect(screen.queryByRole('textbox', { name: 'Câu hỏi cho ayo' })).not.toBeInTheDocument()
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi yêu cầu tóm tắt' })).toBeEnabled())
+  expect(screen.getByLabelText('Đến trang PDF')).toHaveValue(12)
+  expect(sendChat).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('combobox', { name: 'Chế độ' }))
+  await userEvent.click(screen.getByRole('option', { name: /Theo học liệu/ }))
+  expect(screen.getByRole('textbox', { name: 'Câu hỏi cho ayo' })).toHaveValue('Câu hỏi đang soạn')
+  expect(screen.getByRole('combobox', { name: 'Chế độ' })).toHaveFocus()
+})
+
+it('summarizes with the selected model and opens citations without creating a chat conversation', async () => {
+  const onOpenCitation = vi.fn()
+  sendChat.mockResolvedValue({ id: 'summary-job', status: 'PENDING' })
+  advanceSummaryTask.mockResolvedValue({ id: 'summary-job', status: 'COMPLETED', result: { ...result, mode: 'summary',
+    coverage: { method: 'coherent_summary_v1', page_start: 1, page_end: 12, document_pages: 12, chunks_scanned: 24, whole_document: true } } })
+  render(<SessionAssistant scope={scope} documentId="doc" documentVersion="v" onOpenCitation={onOpenCitation} />)
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Mô hình AI' })).toBeEnabled())
+  await userEvent.click(screen.getByRole('combobox', { name: 'Mô hình AI' }))
+  await userEvent.click(screen.getByRole('option', { name: /Base RAG/ }))
+  await userEvent.click(screen.getByRole('combobox', { name: 'Chế độ' }))
+  await userEvent.click(screen.getByRole('option', { name: /Tóm tắt học liệu/ }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi yêu cầu tóm tắt' })).toBeEnabled())
+  await userEvent.click(screen.getByRole('button', { name: 'Gửi yêu cầu tóm tắt' }))
+  expect(await screen.findByText(/24 đoạn đã đọc/)).toBeVisible()
+  expect(sendChat.mock.calls[0][0]).toMatchObject({ ...scope, model_profile: 'base_rag', mode: 'summary', document_ids: ['doc'], page_start: 1, page_end: 12 })
+  expect(sendChat.mock.calls[0][0]).not.toHaveProperty('conversation_id')
+  expect(createConversation).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button', { name: 'Nguồn trong phạm vi tóm tắt (1)' }))
+  await userEvent.click(screen.getByRole('button', { name: /\[1\] PDF/ }))
+  expect(onOpenCitation).toHaveBeenCalledWith(result.citations[0])
+})
+
+it('keeps the summary panel mounted and preserves page range when switching models', async () => {
+  render(<SessionAssistant scope={scope} documentId="doc" documentVersion="v" />)
+  await waitFor(() => expect(screen.getByRole('combobox', { name: 'Chế độ' })).toBeEnabled())
+  await userEvent.click(screen.getByRole('combobox', { name: 'Chế độ' }))
+  await userEvent.click(screen.getByRole('option', { name: /Tóm tắt học liệu/ }))
+  const end = await screen.findByLabelText('Đến trang PDF')
+  await waitFor(() => expect(end).toHaveValue(12))
+  await userEvent.clear(end)
+  await userEvent.type(end, '5')
+  const panel = screen.getByLabelText('Tóm tắt nội dung học liệu')
+  const callsBefore = documentStatus.mock.calls.length
+
+  await userEvent.click(screen.getByRole('combobox', { name: 'Mô hình AI' }))
+  await userEvent.click(screen.getByRole('option', { name: /Base RAG/ }))
+
+  expect(screen.getByLabelText('Tóm tắt nội dung học liệu')).toBe(panel)
+  expect(screen.getByLabelText('Đến trang PDF')).toHaveValue(5)
+  expect(documentStatus.mock.calls.length).toBe(callsBefore)
 })
 
 it('restores the latest server conversation and its saved feedback', async () => {
@@ -196,4 +263,38 @@ it('blocks composition while a restored turn is pending', async () => {
   await screen.findByText('Câu hỏi cũ')
   expect(screen.getByRole('textbox')).toBeDisabled()
   expect(screen.queryByRole('group', { name: 'Câu hỏi tiếp theo' })).not.toBeInTheDocument()
+})
+
+it('defaults to course materials and supports explicit opt-in general knowledge mode without course citations', async () => {
+  sendChat.mockResolvedValueOnce({
+    request_id: 'gen-1',
+    status: 'ANSWERED',
+    mode: 'general',
+    knowledge_source: 'general',
+    answer: 'Độ phức tạp O(n log n) phổ biến ở các thuật toán chia để trị.',
+    citations: [],
+    timing: { total_ms: 1200 },
+  })
+  render(<SessionAssistant scope={scope} documentId="doc" />)
+  await waitFor(() => expect(screen.getByRole('textbox', { name: 'Câu hỏi cho ayo' })).toBeEnabled())
+  const source = screen.getByRole('combobox', { name: 'Chế độ' })
+  const model = screen.getByRole('combobox', { name: 'Mô hình AI' })
+  expect(model).toHaveTextContent('Noob 1.0')
+  await userEvent.click(model)
+  await userEvent.click(screen.getByRole('option', { name: 'Base RAG', exact: true }))
+  expect(model).toHaveTextContent('Base RAG')
+  expect(sendChat).not.toHaveBeenCalled()
+  expect(source).toHaveTextContent('Theo học liệu')
+  expect(screen.getByText('Ayo có thể sai - Hãy đối chiếu với học liệu')).toBeVisible()
+  await userEvent.click(source)
+  expect(screen.getByRole('option', { name: 'Theo học liệu', exact: true })).toHaveAccessibleDescription('Trả lời theo tài liệu, kèm nguồn.')
+  await userEvent.click(screen.getByRole('option', { name: 'Kiến thức tổng quát', exact: true }))
+  expect(source).toHaveTextContent('Kiến thức tổng quát')
+  expect(source).not.toHaveTextContent('Giải thích bằng kiến thức nền.')
+  expect(screen.getByText('Ayo có thể sai - Hãy đối chiếu với học liệu')).toBeVisible()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Câu hỏi cho ayo' }), 'O(n log n) là gì?{Enter}')
+  expect(await screen.findByText('Kiến thức tổng quát · Không trích dẫn từ học liệu khóa học')).toBeVisible()
+  expect(createConversation).not.toHaveBeenCalled()
+  expect(sendChat.mock.calls[0][0]).toEqual({ ...scope, model_profile: 'base_rag', question: 'O(n log n) là gì?', mode: 'general' })
+  expect(screen.queryByText(/Nguồn học liệu/)).not.toBeInTheDocument()
 })

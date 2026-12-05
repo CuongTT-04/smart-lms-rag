@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useHistoryState } from '../hooks/useHistoryState'
 import { useOverlayLayer } from '../utils/overlayManager'
 import {
-  AlertCircle, ArrowLeft, BookOpen, Check, ChevronRight, CircleUserRound,
-  DoorOpen, GraduationCap, Home, LayoutGrid, LoaderCircle, LogOut, Menu, Sun, X,
+  AlertCircle, ArrowLeft, BookOpen, CircleUserRound,
+  DoorOpen, Home, LoaderCircle, LogOut, Menu, Sun, X,
 } from 'lucide-react'
 import { authErrorMessage } from '../services/auth.service'
 import ProfileEditor from '../components/ProfileEditor'
@@ -13,6 +13,8 @@ import { StudentEnrollmentPanel } from '../components/EnrollmentPanels'
 import StudentCourseClassrooms from '../components/StudentCourseClassrooms'
 import StudentCoursesView from '../components/StudentCoursesView'
 import ClassroomWorkspace from '../components/ClassroomWorkspace'
+import StudentOverview from '../components/StudentOverview'
+import { openNotificationTarget } from '../components/notifications/notificationNavigation'
 import { courseErrorMessage, getCourse, listAllCourses } from '../services/course.service'
 
 function formatDate(value) {
@@ -23,10 +25,6 @@ function formatDate(value) {
 
 function PublishedBadge() {
   return <span className="course-status status-published"><span />Đã xuất bản</span>
-}
-
-function EmptyCourses() {
-  return <div className="student-empty"><GraduationCap size={34} aria-hidden="true" /><h3>Chưa có khóa học</h3><p>Bạn chưa tham gia khóa học nào.</p></div>
 }
 
 export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessionExpired }) {
@@ -42,6 +40,11 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
   const [mobileNav, setMobileNav] = useState(false)
   const [pendingLogout, setPendingLogout] = useState(false)
   const detailRequest = useRef(0)
+  const dashboardNavigation = useRef(null)
+  useEffect(() => () => dashboardNavigation.current?.abort(), [user.id])
+  useEffect(() => {
+    if (view !== 'overview') dashboardNavigation.current?.abort()
+  }, [view])
   const listScroll = useRef(0)
   const detailId = joinedRoom?.course_id || selectedId
   const detailLoading = Boolean(detailId && selectedCourse?.id !== detailId && !error)
@@ -75,7 +78,15 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
     return () => controller.abort()
   }, [])
 
+  async function openDashboardTarget(target) {
+    dashboardNavigation.current?.abort()
+    const controller = new AbortController()
+    dashboardNavigation.current = controller
+    await openNotificationTarget(target, user, controller.signal)
+  }
+
   function navigate(nextView) {
+    dashboardNavigation.current?.abort()
     detailRequest.current += 1
     setJoinedRoom(null)
     setView(nextView)
@@ -87,6 +98,7 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
   }
 
   function openCourse(course) {
+    dashboardNavigation.current?.abort()
     listScroll.current = view === 'courses' && !selectedId ? window.scrollY : 0
     setJoinedRoom(null)
     setView('courses')
@@ -180,7 +192,7 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
           {error && <div className="error-banner page-message" role="alert"><AlertCircle size={19} />{error}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setError('')}><X size={17} /></button></div>}
           {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={24} /> Đang tải không gian học tập...</div> : (
             <>
-              {view === 'overview' && <Overview user={user} courses={courses} onCourses={() => navigate('courses')} onOpen={openCourse} />}
+              {view === 'overview' && <StudentOverview user={user} courses={courses} onCourses={() => navigate('courses')} onOpen={openCourse} onOpenTarget={openDashboardTarget} />}
               {view === 'courses' && <div hidden={!!selectedId}><StudentCoursesView courses={courses} search={search} setSearch={setSearch} onOpen={openCourse} onRefresh={async () => setCourses(await listAllCourses())} onJoin={() => navigate('join')} /></div>}
               {view === 'courses' && selectedId && <CourseDetail key={selectedId} courseId={selectedId} course={selectedCourse?.id === selectedId ? selectedCourse : null} loading={detailLoading} onBack={backToCourses} onClassroomsUpdated={(items) => {
                 setSelectedCourse((current) => current?.id === selectedId ? { ...current, my_classrooms: items } : current)
@@ -203,26 +215,6 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
       </div>
     </main>
   )
-}
-
-function Overview({ user, courses, onCourses, onOpen }) {
-  const statItems = [
-    { label: 'Khóa học của tôi', value: courses.length, icon: LayoutGrid, tone: 'green' },
-    { label: 'Sẵn sàng học', value: courses.length, icon: BookOpen, tone: 'coral' },
-    { label: 'Đã xuất bản', value: courses.length, icon: Check, tone: 'blue' },
-  ]
-  return <section className="student-view" aria-labelledby="student-welcome">
-    <div className="student-welcome"><div><span className="welcome-note"><span className="note-line" /> CHÀO MỪNG TRỞ LẠI</span><h1 id="student-welcome">Chào {(user.full_name || user.username)}!</h1><p>{courses.length > 0 ? `Bạn đang có ${courses.length} khóa học sẵn sàng để khám phá.` : 'Không gian học tập của bạn đang chờ khóa học đầu tiên.'}</p></div><button className="solid-button" type="button" onClick={onCourses}><BookOpen size={18} /> Xem khóa học</button></div>
-    <div className="student-stats-grid">{statItems.map(({ label, value, icon: Icon, tone }) => <article className="student-stat-card" key={label}><span className={`stat-icon ${tone}`}><Icon size={20} /></span><div><strong>{value}</strong><span>{label}</span></div></article>)}</div>
-    <section className="student-section"><div className="section-heading"><div><h2>Tiếp tục với khóa học</h2><p>Các khóa học giáo viên đã cấp quyền cho bạn.</p></div>{courses.length > 0 && <button className="text-button" type="button" onClick={onCourses}>Xem tất cả <ChevronRight size={17} /></button>}</div>
-      {courses.length === 0 ? <EmptyCourses /> : <div className="student-course-grid">{courses.slice(0, 3).map((course) => <CourseCard course={course} key={course.id} onOpen={() => onOpen(course)} />)}</div>}
-    </section>
-  </section>
-}
-
-
-function CourseCard({ course, onOpen }) {
-  return <article className="student-course-card"><div className="student-course-icon"><BookOpen size={23} /></div><div className="student-course-card-content"><PublishedBadge /><h3>{course.title}</h3><p>{course.description || 'Giáo viên chưa thêm mô tả cho khóa học này.'}</p><ul className="course-class-tags" aria-label="Lớp đang tham gia">{(course.my_classrooms || []).map((item) => <li key={item.id}><GraduationCap size={14} aria-hidden="true" />{item.classroom_name}</li>)}</ul></div><div className="student-course-card-footer"><span>Cập nhật {formatDate(course.updated_at)}</span><button className="outline-button" type="button" onClick={onOpen}>Xem khóa học <ChevronRight size={17} /></button></div></article>
 }
 
 function CourseDetail({ course, courseId, loading, onBack, onClassroomsUpdated, onUnavailable }) {

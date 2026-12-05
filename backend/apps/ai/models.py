@@ -9,10 +9,24 @@ class GenerationGate(models.Model):
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
 
 
+class AIUsagePolicy(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    hourly_student = models.PositiveIntegerField(default=20)
+    hourly_teacher = models.PositiveIntegerField(default=60)
+    revision = models.PositiveIntegerField(default=1)
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(id=1), name='ai_policy_singleton'),
+            models.CheckConstraint(condition=models.Q(hourly_student__gte=1,hourly_student__lte=10000), name='ai_policy_student_range'),
+            models.CheckConstraint(condition=models.Q(hourly_teacher__gte=1,hourly_teacher__lte=10000), name='ai_policy_teacher_range')]
+
+
 class GenerationEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    mode = models.CharField(max_length=7, choices=[(v, v) for v in ('qa', 'hint', 'summary')])
+    mode = models.CharField(max_length=7, choices=[(v, v) for v in ('qa', 'hint', 'summary', 'general')])
     status = models.CharField(max_length=9, choices=[(v, v) for v in ('QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'REJECTED')])
     code = models.CharField(max_length=40, blank=True)
     gateway_calls = models.PositiveSmallIntegerField(default=0)
@@ -52,6 +66,7 @@ class ChatTurn(models.Model):
     client_message_id = models.UUIDField()
     position = models.PositiveIntegerField()
     question = models.TextField()
+    model_profile = models.CharField(max_length=12, blank=True, default='', choices=[('base_rag','Base RAG'),('tuned_rag','Noob 1.0')])
     status = models.CharField(max_length=9, choices=[(s, s) for s in ('PENDING', 'COMPLETED', 'FAILED')])
     result = models.JSONField(null=True, blank=True)
     error_code = models.CharField(max_length=48, blank=True)

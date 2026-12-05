@@ -335,7 +335,8 @@ class ProcedureCompletenessTests(TestCase):
                          text='Quy trình đăng ký (cont.)\nNhận kết quả.\nVí dụ: Hồ sơ của lớp A.\nTên giảng viên')
         items = [dict(text=text, evidence_id=evidence_id) for text, evidence_id in (
             ('Chuẩn bị hồ sơ.', 'E1.3'), ('Gửi hồ sơ.', 'E1.4'), ('Nhận kết quả.', 'E2.2'))]
-        provider = self.provider([json.dumps({'items': items[:2]}), json.dumps({'items': items})])
+        provider = self.provider([json.dumps({'evidence_ids': [item['evidence_id'] for item in rows]})
+                                  for rows in (items[:2], items)])
         result = RAGPipeline(provider).generate_answer(question=self.question, mode='qa', contexts=[first, second], history=[])
         self.assertEqual(provider.generate_calls, 2)
         self.assertTrue(result.answer.endswith('3. Nhận kết quả. [2]'))

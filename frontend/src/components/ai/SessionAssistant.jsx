@@ -4,6 +4,7 @@ import { sendChat, chatErrorMessage } from '../../services/ai.service'
 import ChatAnswer from './ChatAnswer'
 import ChatUserMessage from './ChatUserMessage'
 import DocumentAssistant from './DocumentAssistant'
+import AssistantSelectors from './AssistantSelectors'
 import './assistant.css'
 
 export default function SessionAssistant(props) {
@@ -17,6 +18,8 @@ export default function SessionAssistant(props) {
 
 function AssistantForm({ scope, exercise, onOpenCitation, visible = true }) {
   const [question, setQuestion] = useState('')
+  const [sourceMode, setSourceMode] = useState('qa')
+  const [modelProfile, setModelProfile] = useState('tuned_rag')
   const [turns, setTurns] = useState([])
   const [busy, setBusy] = useState(false)
   const active = useRef(null)
@@ -56,7 +59,8 @@ function AssistantForm({ scope, exercise, onOpenCitation, visible = true }) {
     if (input.current) input.current.style.height = '24px'
     setBusy(true)
     try {
-      const data = await sendChat({ ...scope, question: text, mode: exercise ? 'hint' : 'qa',
+      const data = await sendChat({ ...scope, question: text, mode: exercise ? 'hint' : sourceMode,
+        ...(modelProfile === 'base_rag' ? { model_profile: modelProfile } : {}),
         ...(exercise ? { assessment_id: exercise.assessment_id,
           hint_action: previousHintId ? hintAction : 'initial',
           ...(previousHintId && hintAction !== 'initial' ? { previous_hint_id: previousHintId } : {}),
@@ -71,7 +75,7 @@ function AssistantForm({ scope, exercise, onOpenCitation, visible = true }) {
       pendingRequest.current = false
       if (!controller.signal.aborted) setBusy(false)
     }
-  }, [scope, exercise])
+  }, [scope, exercise, sourceMode, modelProfile])
   useEffect(() => {
     if (!exercise || !visible || initialRequested.current) return
     // Defer until mount settles so StrictMode does not submit the same hint twice.
@@ -107,12 +111,13 @@ function AssistantForm({ scope, exercise, onOpenCitation, visible = true }) {
         ? <button type="button" onClick={() => ask('Gợi ý bước tiếp theo để tôi tự làm bài, không đưa lời giải hoàn chỉnh.', false, 'next_step')}>Gợi ý bước tiếp theo</button>
         : <button type="button" onClick={() => input.current?.focus()}>Thử trả lời</button>}
     </div>}
+    {!exercise && <AssistantSelectors sourceMode={sourceMode} modelProfile={modelProfile} onModelChange={event => setModelProfile(event.target.value)} disabled={busy} onSourceChange={event => setSourceMode(event.target.value)} />}
     <form className="ai-chat-compose" onSubmit={submit}>
       <textarea ref={input} aria-label="Câu hỏi cho ayo" value={question} onChange={(event) => { setQuestion(event.target.value); resizeInput() }} onKeyDown={(event) => {
         if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(event) }
-      }} maxLength={8000} rows={1} disabled={busy} placeholder={exercise ? 'Bạn đang vướng ở bước nào?' : 'Hỏi ayo…'} />
+      }} maxLength={8000} rows={1} disabled={busy} placeholder={exercise ? 'Bạn đang vướng ở bước nào?' : sourceMode === 'general' ? 'Hỏi ngoài phạm vi học liệu…' : 'Hỏi ayo…'} />
       <button className="ai-chat-send" aria-label="Gửi câu hỏi" title="Gửi câu hỏi" disabled={busy || !question.trim()} type="submit"><ArrowUp size={19} /></button>
     </form>
-    <p className="ai-chat-disclaimer">ayo có thể sai — hãy đối chiếu với học liệu.</p>
+    <p className="ai-chat-disclaimer">Ayo có thể sai - Hãy đối chiếu với học liệu</p>
   </div>
 }

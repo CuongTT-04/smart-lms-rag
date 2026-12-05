@@ -17,6 +17,13 @@ from apps.ai.tests import test_rag_pipeline as fixtures
 
 
 class AnswerCompletenessTests(TestCase):
+    def test_internal_bus_and_memory_are_complete_noun_phrases(self):
+        for text in ['ALU gửi kết quả tới các thanh ghi qua bus trong',
+                     'Hệ điều hành tải chương trình vào bộ nhớ trong',
+                     'CU điều khiển các thành phần bên trong']:
+            with self.subTest(text=text):
+                validate_answer_body(text + ' [1]')
+
     def setUp(self):
         fixture = fixtures.RAGPipelineTests()
         fixture.setUp()

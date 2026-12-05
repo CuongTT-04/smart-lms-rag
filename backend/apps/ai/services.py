@@ -11,6 +11,30 @@ from .runtime import get_runtime
 from .rag.errors import public_validation_error, VALIDATION_ERROR_CODES
 
 
+def model_arguments(generate, data):
+    import inspect
+    profile=data.get('model_profile','tuned_rag')
+    if profile=='tuned_rag':return {}
+    if profile!='base_rag' or 'model_profile' not in inspect.signature(generate).parameters:
+        raise DocumentError('GENERATION_CONFIG_MISMATCH','Gateway đang cấu hình chưa hỗ trợ chọn model từ backend.',503)
+    return dict(model_profile=profile)
+
+
+def model_metadata(generate,data):
+    import inspect
+    return dict(model_profile=data.get('model_profile','tuned_rag')) if 'model_profile' in inspect.signature(generate).parameters else {}
+
+
+def live_request_arguments(generate,user,data,scope,exercise,contexts):
+    import inspect
+    if 'before_request' not in inspect.signature(generate).parameters:return {}
+    def verify():
+        if enforce_chat_policy(user,data)!=exercise:
+            raise DocumentError('SCOPE_CHANGED','Phạm vi trợ lý đã thay đổi.',409)
+        assert_scope_and_citations_live(user,scope,citations=contexts)
+    return dict(before_request=verify)
+
+
 def retrieve_dense_authorized(*args, **kwargs):
     # Optional embedding dependencies must not prevent the entire Django API booting.
     try:
@@ -56,6 +80,27 @@ def map_output(output, contexts):
         citations.append({'label':label, 'excerpt':sources[source_id]['text'], **{key:value for key,value in sources[source_id].items()
             if key not in ('source_id','text')}})
     return status, answer.strip(), citations
+
+
+def validate_general_answer(output):
+    from .providers.base import GenerationError
+    from .rag.guardrails import check_output_policy
+    if not isinstance(output, dict) or set(output) != {'status', 'answer', 'references', 'usage'}:
+        raise invalid_generation()
+    status, answer, references, usage = (output[key] for key in ('status', 'answer', 'references', 'usage'))
+    if status != 'ANSWERED' or not isinstance(answer, str) or not answer.strip() or len(answer) > 64000 or references != []:
+        raise invalid_generation()
+    if usage is not None and (not isinstance(usage, dict) or set(usage) != {'input_tokens', 'output_tokens'} or
+            any(type(v) is not int or v < 0 for v in usage.values())):
+        raise invalid_generation()
+    if re.search(r'\[[0-9]+\]|\[S[0-9]+\]|\(S[0-9]+\)', answer):
+        raise invalid_generation()
+    answer = answer.strip()
+    try:
+        check_output_policy(answer, [])
+    except GenerationError as exc:
+        raise invalid_generation() from exc
+    return status, answer, []
 
 
 def validate_generated_answer(output, contexts, mode):
@@ -125,6 +170,43 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
             data.get('document_ids'),data['mode'])
     if scope.document_ids and len(scope.allowed_version_ids) != len(scope.document_ids):
         raise DocumentError('NOT_FOUND', 'Học liệu không khả dụng hoặc bạn không có quyền truy cập.', 404)
+    if data['mode'] == 'general':
+        runtime = runtime or get_runtime()
+        try:
+            from .operations import generation_slot
+            with generation_slot(user, 'general') as generate:
+                if enforce_chat_policy(user, data) is not None:
+                    raise DocumentError('SCOPE_CHANGED', 'Phạm vi truy cập đã thay đổi.', 409)
+                assert_scope_and_citations_live(user, scope, citations=[])
+                output = generate(runtime.generate, question=data['question'], mode='general',
+                    contexts=[], exercise=None, config=runtime.config, **model_arguments(runtime.generate,data),
+                    **live_request_arguments(runtime.generate,user,data,scope,None,[]))
+                status, answer, citations = validate_general_answer(output)
+                validate_final_scope(user, data, scope, None, [])
+                final_scope_checked = True
+        except DocumentError as exc:
+            if exc.code == 'INVALID_GENERATION':
+                raise invalid_generation() from exc
+            if exc.code in VALIDATION_ERROR_CODES:
+                raise
+            if exc.status == 400 and exc.code == 'INVALID_REQUEST':
+                raise
+            if exc.code in {'OUTPUT_LIMIT_REACHED', 'INCOMPLETE_GENERATION', 'GENERATION_TIMEOUT',
+                    'OUT_OF_MEMORY', 'GENERATION_BUSY', 'GENERATION_CONFIG_MISMATCH',
+                    'AI_QUOTA_EXCEEDED', 'AI_QUEUE_FULL', 'AI_QUEUE_TIMEOUT',
+                    'AUTH_REQUIRED', 'NOT_FOUND', 'SCOPE_CHANGED', 'AI_NOT_ALLOWED'}:
+                raise
+            raise DocumentError('GENERATION_UNAVAILABLE', 'Mô hình AI chưa sẵn sàng. Vui lòng thử lại.', 503) from exc
+        except PermissionDenied:
+            raise
+        except Exception as exc:
+            raise DocumentError('GENERATION_UNAVAILABLE', 'Mô hình AI chưa sẵn sàng. Vui lòng thử lại.', 503) from exc
+        elapsed = (monotonic() - started) * 1000
+        if not math.isfinite(elapsed):
+            raise invalid_generation()
+        return {'request_id': request_id, 'status': status, 'mode': 'general',
+                'knowledge_source': 'general', 'answer': answer, 'citations': [],
+                'timing': {'total_ms': round(elapsed, 3)}, **model_metadata(runtime.generate,data)}
     recovered_event = None
     contexts=[]
     memory=None
@@ -160,6 +242,8 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         try:
             use_structured_qa=history is None and data['mode']=='qa' and exercise is None
             arguments=dict(question=data['question'], mode=data['mode'], contexts=contexts, exercise=exercise, config=runtime.config)
+            arguments.update(model_arguments(runtime.generate,data))
+            arguments.update(live_request_arguments(runtime.generate,user,data,scope,exercise,contexts))
             if history is not None:
                 arguments['history']=history
             elif use_structured_qa:
@@ -219,7 +303,7 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
     elapsed=(monotonic()-started)*1000
     if not math.isfinite(elapsed): raise invalid_generation()
     result={'request_id':request_id,'status':status,'mode':data['mode'],'answer':answer,
-            'citations':citations,'timing':{'total_ms':round(elapsed,3)}}
+            'citations':citations,'timing':{'total_ms':round(elapsed,3)},**model_metadata(runtime.generate,data)}
     if memory is not None:
         result['memory']=memory
     if data['mode'] == 'qa':

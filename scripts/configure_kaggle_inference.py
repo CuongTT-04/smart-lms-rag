@@ -57,6 +57,7 @@ def main():
     parser.add_argument('--expected-adapter-sha256', help='Kiem adapter dang hoat dong tren moi replica')
     parser.add_argument('--qa-rerank', choices=('0', '1'), help='Ghi co FAISS + rerank cho hoi dap')
     parser.add_argument('--check-only', action='store_true', help='Kiem gateway ma khong ghi cau hinh')
+    parser.add_argument('--backend-pipeline', action='store_true', help='BE quan ly prompt/RAG; Kaggle chi completion_v1')
     args = parser.parse_args()
     if args.expected_adapter_sha256 and not re.fullmatch('[0-9a-f]{64}', args.expected_adapter_sha256):
         parser.error('Can SHA-256 adapter gom 64 ky tu hex thuong.')
@@ -83,16 +84,30 @@ def main():
         config = health['config']
         required = {'model', 'revision', 'prompt_version', 'max_input_tokens', 'max_output_tokens',
                     'timeout_seconds', 'temperature'}
+        if args.backend_pipeline:
+            required.remove('prompt_version')
+            if ('completion_v1' not in health.get('capabilities',[])
+                    or set(health.get('model_profiles',[]))!={'base_rag','tuned_rag'}):
+                raise ValueError('Compute-only gateway/model profiles are not ready')
         if (health.get('ready') is not True or set(config) != required
                 or config['model'] != 'Qwen/Qwen2.5-7B-Instruct'):
             raise ValueError('Invalid server config')
         if args.dual_gpu and (health.get('replicas') != 2 or config['max_output_tokens'] != 1024
                 or config['max_input_tokens'] != 3584 or config['timeout_seconds'] != 90):
             raise ValueError('The two-GPU startup cell is not ready')
-        if args.chat_memory and 'chat_history_v1' not in health.get('capabilities', []):
+        if args.chat_memory and not args.backend_pipeline and 'chat_history_v1' not in health.get('capabilities', []):
             raise ValueError('Gateway does not support document conversation memory')
         if args.expected_adapter_sha256:
-            validate_adapter_identity(health, args.expected_adapter_sha256)
+            identity_health=health
+            if args.backend_pipeline:
+                serving=health.get('serving',{})
+                replicas=serving.get('replicas',[])
+                if (serving.get('arm')!='switchable_rag' or serving.get('default_profile')!='tuned_rag'
+                        or not replicas or any(not row.get('adapter_state_verified') or row.get('active_request_profile') is not None for row in replicas)):
+                    raise ValueError('Switchable adapter states are not verified/idle')
+                identity_health={**health,'serving':{**serving,'arm':'tuned_rag',
+                    'replicas':[{**row,'arm':'tuned_rag'} for row in replicas]}}
+            validate_adapter_identity(identity_health, args.expected_adapter_sha256)
     except Exception as exc:
         status = getattr(exc, 'code', None)
         label = str(status) if type(status) is int else type(exc).__name__
@@ -104,9 +119,12 @@ def main():
     target = ROOT / ('backend/config/ai/kaggle-dual-gpu.json' if args.dual_gpu
                      else 'backend/config/ai/w4-generation-kaggle.json')
     target.parent.mkdir(parents=True, exist_ok=True)
+    if args.backend_pipeline:
+        # Prompt version belongs to BE and is deliberately absent from GPU health/config matching.
+        config={**config,'prompt_version':'bounded_guidance'}
     target.write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
     changes = {
-        'AI_GENERATOR': 'apps.ai.remote.generate_answer',
+        'AI_GENERATOR': 'apps.ai.backend_inference.generate_answer' if args.backend_pipeline else 'apps.ai.remote.generate_answer',
         'AI_GENERATION_CONFIG': str(target) if args.local else '/app/' + target.relative_to(ROOT).as_posix(),
         'AI_INFERENCE_URL': url,
         'AI_INFERENCE_TOKEN': token,

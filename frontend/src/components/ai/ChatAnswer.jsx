@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, ThumbsUp, ThumbsDown } from 'lucide-react'
+import { BookOpen, ChevronDown, Globe, ThumbsUp, ThumbsDown } from 'lucide-react'
 import { sendChatFeedback } from '../../services/ai.service'
 import CitationText from './CitationText'
 
@@ -19,9 +19,10 @@ function AnimatedAnswer({ result, active, animate }) {
     return () => clearInterval(timer)
   }, [count, words.length])
   const complete = count >= words.length
+  const isGeneral = result.mode === 'general' || result.knowledge_source === 'general'
   return <div className={`ai-chat-answer ${result.status === 'INSUFFICIENT_EVIDENCE' ? 'ai-chat-insufficient' : ''}`}>
     {!complete && <span className="ai-screen-reader-only">{result.answer}</span>}
-    <div aria-hidden={!complete}><CitationText text={words.slice(0, count).join('')} citations={active ? result.citations : []} />
+    <div aria-hidden={!complete}><CitationText text={words.slice(0, count).join('')} citations={active && !isGeneral ? result.citations : []} />
       {!complete && <span className="ai-typing-cursor" aria-hidden="true" />}</div>
   </div>
 }
@@ -49,12 +50,14 @@ export default function ChatAnswer({ result, onOpenCitation, active = true, anim
       if (!controller.signal.aborted) setSaving(false)
     }
   }
+  const isGeneral = result.mode === 'general' || result.knowledge_source === 'general'
   return <div className="ai-assistant-message">
     <div className="ai-chat-response">
+      {isGeneral && <p className="ai-knowledge-badge" role="note"><Globe size={13} aria-hidden="true" /><span>Kiến thức tổng quát · Không trích dẫn từ học liệu khóa học</span></p>}
       {duration !== null && <p className="ai-chat-response-time">Phản hồi trong {duration}</p>}
       <AnimatedAnswer result={result} active={active} animate={animate} />
     </div>
-    {result.citations?.length > 0 && <section className="ai-chat-sources">
+    {!isGeneral && result.citations?.length > 0 && <section className="ai-chat-sources">
       <button className="ai-chat-sources-toggle" type="button" aria-expanded={sourcesOpen} aria-controls={sourcesId} onClick={() => setSourcesOpen(open => !open)}>
         <span>{sourceLabel} ({result.citations.length})</span><ChevronDown size={15} />
       </button>

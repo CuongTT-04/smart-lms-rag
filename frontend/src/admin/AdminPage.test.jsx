@@ -5,6 +5,7 @@ import AdminPage from './AdminPage'
 import AccountsPage from './pages/AccountsPage'
 import InstitutionsPage from './pages/InstitutionsPage'
 import OperationsPage from './pages/OperationsPage'
+import AdminToastProvider from './components/AdminToastProvider'
 import { NavigationProvider } from '../hooks/useHistoryState'
 import { adminRequest, writeAdmin } from './services/admin.service'
 
@@ -94,7 +95,7 @@ it('does not show write actions for a read-only administrator', async () => {
 it('sends the displayed approval revision, reason and password only after confirmation', async () => {
   adminRequest.mockImplementation(async path => path.startsWith('users/teacher-id/') ? target : { results: [target], count: 1 })
   writeAdmin.mockResolvedValue({ status: 'APPROVED' })
-  render(<AccountsPage currentUser={user} capabilities={caps} teachers />)
+  render(<AdminToastProvider><AccountsPage currentUser={user} capabilities={caps} teachers /></AdminToastProvider>)
   await userEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Duyệt giảng dạy' }))
   expect(writeAdmin).not.toHaveBeenCalled()
@@ -102,6 +103,7 @@ it('sends the displayed approval revision, reason and password only after confir
   await userEvent.type(screen.getByLabelText('Mật khẩu Admin của bạn'), 'Private-Test-839!')
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận và lưu' }))
   expect(writeAdmin).toHaveBeenCalledWith('teachers/teacher-id/approval/', expect.objectContaining({ expected_revision: 1, status: 'APPROVED', reason: 'Đã đối chiếu' }), 'POST')
+  expect(within(screen.getByRole('region', { name: 'Thông báo quản trị' })).getByRole('status')).toHaveTextContent('Đã lưu thay đổi.')
 })
 it('shows a conflict and requires reloading instead of retrying a stale write', async () => {
   adminRequest.mockImplementation(async path => path.startsWith('users/teacher-id/') ? target : { results: [target], count: 1 })
@@ -191,6 +193,53 @@ it('validates empty administrator confirmation fields before saving profile chan
   expect(screen.getByLabelText('Mật khẩu Admin của bạn', { exact: true })).toHaveAttribute('type', 'text')
   expect(writeAdmin).not.toHaveBeenCalled()
 })
+it('opens the account editor, scrolls to it and collapses it with the same action', async () => {
+  adminRequest.mockImplementation(async path => path.startsWith('users/teacher-id/') ? target : { results: [target], count: 1 })
+  const scroll = vi.fn()
+  const previous = HTMLElement.prototype.scrollIntoView
+  HTMLElement.prototype.scrollIntoView = scroll
+  try {
+    render(<AccountsPage currentUser={user} capabilities={caps} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }))
+    const toggle = await screen.findByRole('button', { name: 'Sửa thông tin' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const panel = document.getElementById(toggle.getAttribute('aria-controls'))
+    fireEvent.transitionEnd(panel, { propertyName: 'grid-template-rows' })
+    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' })
+    await userEvent.type(screen.getByLabelText('Lý do thay đổi'), 'Bản nháp chưa lưu')
+    await userEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(panel).toHaveAttribute('inert')
+    expect(panel).toHaveAttribute('aria-hidden', 'true')
+    await waitFor(() => expect(screen.queryByLabelText('Lý do thay đổi')).not.toBeInTheDocument())
+    await userEvent.click(toggle)
+    expect(screen.getByLabelText('Lý do thay đổi')).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: 'Hủy', exact: true }))
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).toHaveFocus()
+    expect(writeAdmin).not.toHaveBeenCalled()
+  } finally { HTMLElement.prototype.scrollIntoView = previous }
+})
+it('uses an immediate scroll when reduced motion is requested', async () => {
+  adminRequest.mockImplementation(async path => path.startsWith('users/teacher-id/') ? target : { results: [target], count: 1 })
+  const previousMedia = window.matchMedia
+  const previousScroll = HTMLElement.prototype.scrollIntoView
+  const scroll = vi.fn()
+  window.matchMedia = vi.fn(() => ({ matches: true }))
+  HTMLElement.prototype.scrollIntoView = scroll
+  try {
+    render(<AccountsPage currentUser={user} capabilities={caps} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Sửa thông tin' }))
+    expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'auto' })
+    expect(writeAdmin).not.toHaveBeenCalled()
+  } finally {
+    window.matchMedia = previousMedia
+    HTMLElement.prototype.scrollIntoView = previousScroll
+  }
+})
 it('validates manual institution creation inline, including HTTPS and required levels', async () => {
   adminRequest.mockResolvedValue({ results: [], has_more: false })
   render(<InstitutionsPage capabilities={{ institutions: true, create_institution: true }} />)
@@ -231,6 +280,37 @@ it('keeps active admin workspace visible when background capabilities refresh fa
   const view = render(<NavigationProvider owner={user.id}><AdminPage user={user} onLogout={vi.fn()} /></NavigationProvider>)
   await within(view.container).findByRole('button', { name: 'Tài khoản', exact: true })
   act(() => { window.dispatchEvent(new Event('focus')) })
-  expect(await within(view.container).findByRole('alert')).toHaveTextContent('Chưa làm mới được quyền quản trị mới nhất')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Chưa làm mới được quyền quản trị mới nhất')
   expect(within(view.container).getByRole('button', { name: 'Tài khoản', exact: true })).toBeVisible()
+})
+
+it('queues overflow toasts, prepends new messages and expires them across route and modal changes', async () => {
+  adminRequest.mockImplementation(async path => path === 'capabilities/' ? { user_id: user.id, capabilities: { ...caps, create_account: true } } : { results: [], count: 0 })
+  let attempt = 0
+  const messages = ['Thông tin đăng nhập chưa hợp lệ. Vui lòng kiểm tra lại.', 'Bạn không có quyền thực hiện thao tác này.', 'Có quá nhiều yêu cầu. Vui lòng chờ một lát rồi thử lại.', 'Không thể kết nối với hệ thống. Vui lòng thử lại sau ít phút.']
+  const logout = vi.fn(async () => { throw { status: [400, 403, 429, 500][attempt++] } })
+  render(<NavigationProvider owner={user.id}><AdminPage user={user} onLogout={logout} /></NavigationProvider>)
+  await screen.findByRole('button', { name: 'Tài khoản', exact: true })
+  vi.useFakeTimers()
+  try {
+    for (let i = 0; i < 4; i++) {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất', exact: true })) })
+      act(() => vi.advanceTimersByTime(100))
+    }
+    const region = screen.getByRole('region', { name: 'Thông báo quản trị' })
+    expect(within(region).getAllByRole('alert').map(item => item.textContent)).toEqual([messages[2], messages[1], messages[0]])
+    expect(within(region).queryByText(messages[3])).not.toBeInTheDocument()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tài khoản', exact: true })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản', exact: true })) })
+    expect(screen.getByRole('dialog')).toBeVisible()
+    expect(region.inert).not.toBe(true)
+    act(() => vi.advanceTimersByTime(2600))
+    expect(within(region).getByText(messages[0]).closest('.adm-toast-item')).toHaveClass('is-leaving')
+    act(() => vi.advanceTimersByTime(180))
+    expect(within(region).queryByText(messages[0])).not.toBeInTheDocument()
+    expect(within(region).getAllByRole('alert')[0]).toHaveTextContent(messages[3])
+    act(() => vi.advanceTimersByTime(3000))
+    act(() => vi.advanceTimersByTime(180))
+    expect(within(region).queryAllByRole('alert')).toHaveLength(0)
+  } finally { vi.useRealTimers() }
 })

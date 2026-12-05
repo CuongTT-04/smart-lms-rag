@@ -12,6 +12,59 @@ from tests.documents.test_retrieval_scope import ScopeFixture
 
 
 class ConversationTests(ScopeFixture):
+    def test_out_of_memory_question_replaces_the_older_topic_for_a_followup(self):
+        cid=self.create()
+        with patch('apps.ai.conversations.answer_chat',side_effect=self.answer):
+            self.send(cid,'CPU là gì?')
+        with patch('apps.ai.conversations.answer_chat',side_effect=DocumentError('OUT_OF_MEMORY','PRIVATE',503)):
+            self.send(cid,'ALU là gì?')
+        with patch('apps.ai.conversations.answer_chat',side_effect=self.answer) as generate:
+            self.send(cid,'Nó có mấy cổng?')
+        self.assertEqual(generate.call_args.kwargs['history'][-1]['question'],'ALU là gì?')
+
+    def test_explicit_subject_and_named_ordinal_are_not_orphan_followups(self):
+        for question in ['ALU là gì và nó có mấy cổng?', 'Mặt thứ hai của vấn đề cơ bản của triết học là gì?',
+                         'Chúng ta sử dụng ALU để làm gì?']:
+            cid = self.create()
+            with patch('apps.ai.conversations.answer_chat', side_effect=self.answer):
+                result = self.send(cid, question)
+            self.assertEqual(result.status_code, 200, result.data)
+
+    def test_failed_generation_question_can_anchor_a_followup_without_reusing_error_text(self):
+        cid = self.create()
+        with patch('apps.ai.conversations.answer_chat', side_effect=DocumentError(
+                'GENERATION_INCOMPLETE_CONTENT', 'PRIVATE invalid model response', 503)):
+            self.assertEqual(self.send(cid, 'ALU là gì?').status_code, 503)
+        with patch('apps.ai.conversations.answer_chat', side_effect=self.answer) as generate:
+            result = self.send(cid, 'Nó có mấy cổng vào và cổng ra?')
+        self.assertEqual(result.status_code, 200, result.data)
+        history = generate.call_args.kwargs['history']
+        self.assertEqual(history[-1]['question'], 'ALU là gì?')
+        self.assertNotIn('PRIVATE', history[-1]['answer'])
+        self.assertIn('chưa', history[-1]['answer'])
+
+    def test_orphan_followup_is_clarified_without_calling_model(self):
+        cid = self.create()
+        with patch('apps.ai.conversations.answer_chat') as generate:
+            result = self.send(cid, 'Nó có mấy cổng?')
+        self.assertEqual(result.status_code, 400)
+        self.assertEqual(result.data['code'], 'CONTEXT_REQUIRED')
+        generate.assert_not_called()
+
+    def test_replayed_message_cannot_silently_change_model_profile(self):
+        cid=self.create();message=str(uuid4())
+        data=dict(course_id=str(self.course.pk),conversation_id=cid,client_message_id=message,
+                  question='Câu hỏi đầu',mode='qa',model_profile='base_rag')
+        with patch('apps.ai.conversations.answer_chat',side_effect=self.answer) as generate:
+            first=self.client.post('/api/ai/chat/',data,format='json')
+            second=self.client.post('/api/ai/chat/',{**data,'model_profile':'tuned_rag'},format='json')
+        self.assertEqual(first.status_code,200,first.data)
+        self.assertEqual(second.status_code,409)
+        self.assertEqual(second.data['code'],'MESSAGE_CONFLICT')
+        self.assertEqual(generate.call_count,1)
+        self.assertEqual(generate.call_args.kwargs['data']['model_profile'],'base_rag')
+        self.assertEqual(ChatTurn.objects.get(client_message_id=message).model_profile,'base_rag')
+
     def setUp(self):
         super().setUp()
         self.client = APIClient()

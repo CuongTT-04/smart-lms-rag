@@ -38,6 +38,10 @@ it('distinguishes indexing and incomplete content from absent academic evidence'
   expect(chatErrorMessage({ data: { code: 'GENERATION_INCOMPLETE_CONTENT' } })).toContain('câu dẫn')
 })
 
+it('asks for the subject of a followup without displaying provider details', () => {
+  expect(chatErrorMessage({ data: { code: 'CONTEXT_REQUIRED', message: 'PRIVATE' } })).toContain('nêu rõ')
+})
+
 it('preserves the long timeout for summary steps and explains transport failures', async () => {
   await advanceSummaryTask('summary-id')
   expect(apiRequest).toHaveBeenLastCalledWith('/ai/summaries/summary-id/', expect.objectContaining({ method: 'POST', timeoutMs: 150000 }))

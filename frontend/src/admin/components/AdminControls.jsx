@@ -19,6 +19,7 @@ export function ValidatedForm({ children, onSubmit, validate, ...props }) {
       if (input.required && !input.value.trim()) next[input.id] = `Vui lòng nhập ${label}.`
       else if (input.value && input.type === 'email' && input.validity.typeMismatch) next[input.id] = 'Vui lòng nhập email hợp lệ.'
       else if (input.value && input.type === 'url' && input.validity.typeMismatch) next[input.id] = 'Vui lòng nhập đường dẫn hợp lệ.'
+      else if (input.type === 'number' && input.value && (!Number.isInteger(Number(input.value)) || input.validity.rangeUnderflow || input.validity.rangeOverflow || input.validity.badInput)) next[input.id] = `Vui lòng nhập số nguyên từ ${input.min} đến ${input.max}.`
       else if (input.value && input.dataset.httpsOnly && !/^https:\/\//i.test(input.value)) next[input.id] = 'Vui lòng nhập đường dẫn nguồn bắt đầu bằng https://.'
       else if (input.value && input.autocomplete === 'new-password' && passwordError(input.value)) next[input.id] = passwordError(input.value)
     }
@@ -41,12 +42,12 @@ export function SelectField({ label, value, onChange, options, disabled }) {
   const id = useId()
   return <div className="adm-field"><label htmlFor={id}>{label}</label><CustomSelect id={id} value={value} onChange={event => onChange(event.target.value)} disabled={disabled} aria-label={label}>{options.map(([key, text]) => <option key={key} value={key}>{text}</option>)}</CustomSelect></div>
 }
-export function Field({ label, ...props }) {
+export function Field({ label, error: serverError, ...props }) {
   const id = useId()
   const errors = useContext(FormValidationContext)
   const [visible, setVisible] = useState(false)
   const password = props.type === 'password'
-  const error = errors[id]
+  const error = errors[id] || serverError
   return <div className="adm-field"><label htmlFor={id}>{label}</label><div className={password ? 'adm-password-input' : 'adm-input-control'}><input id={id} {...props} type={password && visible ? 'text' : props.type} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined} />{password && <button type="button" className="adm-password-toggle" disabled={props.disabled} aria-label={`${visible ? 'Ẩn' : 'Hiện'} ${label.toLocaleLowerCase('vi')}`} aria-pressed={visible} title={`${visible ? 'Ẩn' : 'Hiện'} mật khẩu`} onClick={() => setVisible(value => !value)}>{visible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}</button>}</div>{error && <p className="field-error" id={`${id}-error`}>{error}</p>}</div>
 }
 export function Status({ children, tone = '' }) { return <span className={`adm-status ${tone}`}>{children}</span> }

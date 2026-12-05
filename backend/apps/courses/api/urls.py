@@ -12,6 +12,7 @@ from .people_views import ClassroomPeopleView
 from .comment_views import AnnouncementCommentsView, AnnouncementCommentDetailView, AnnouncementCommentVoteView, ClassroomCommentMuteView
 from .progress_views import ClassroomProgressView, DocumentCompleteView
 from .classroom_results_views import ClassroomResultsView, ClassroomResultsExportView
+from .student_dashboard_views import StudentDashboardView, StudentStudyVisitView
 
 app_name = "courses"
 
@@ -28,6 +29,8 @@ assessment_detail = assessment_prefix + '<uuid:assessment_id>/'
 assessment_attempt = assessment_detail + 'attempts/<uuid:attempt_id>/'
 
 urlpatterns = [
+    path('dashboard/', StudentDashboardView.as_view(), name='student-dashboard'),
+    path('dashboard/visit/', StudentStudyVisitView.as_view(), name='student-study-visit'),
     path(assessment_prefix, AssessmentsView.as_view(), name='assessments'),
     path(assessment_detail, AssessmentDetailView.as_view(), name='assessment'),
     path(assessment_detail + 'start/', AssessmentStartView.as_view(), name='assessment-start'),

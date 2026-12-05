@@ -18,6 +18,54 @@ from tests.documents.test_retrieval_scope import ScopeFixture
 
 
 class SummaryTests(ScopeFixture):
+    def test_pending_task_with_old_source_preparation_requires_a_fresh_summary(self):
+        task=self.create()
+        stored=SummaryTask.objects.get(pk=task['id'])
+        stored.state.pop('source_preparation')
+        stored.status='PROCESSING'
+        stored.lease_token=uuid4()
+        stored.lease_expires_at=timezone.now()+timedelta(minutes=1)
+        stored.save()
+        result=advance_summary(self.student,stored.pk,self.runtime)
+        self.assertEqual(result['status'],'FAILED')
+        self.assertEqual(result['error']['code'],'SUMMARY_EXPIRED')
+        stored.refresh_from_db()
+        self.assertIsNone(stored.lease_token)
+        self.assertIsNone(stored.lease_expires_at)
+        self.runtime.summarize.assert_not_called()
+
+    def test_extractor_comment_is_removed_before_source_is_split_into_blocks(self):
+        self.runtime.catalog['chunk-1']=replace(self.chunks[0],text='Nội dung học tập.\n<!-- '+
+            'x'*690+' PdfPipelineOptions(generate_picture_images=True) -->\nPhần học tập cuối.')
+        task=self.create()
+        blocks=SummaryTask.objects.get(pk=task['id']).state['blocks']
+        payload=' '.join(row['text'] for row in blocks)
+        self.assertNotIn('PdfPipelineOptions',payload)
+        self.assertIn('Phần học tập cuối.',payload)
+
+    def test_summary_resume_keeps_original_model_profile(self):
+        self.data['model_profile']='base_rag'
+        original=self.runtime.summarize
+        profiles=[]
+        def generate(*,phase,records,config,model_profile='tuned_rag',before_request=None):
+            profiles.append(model_profile)
+            if before_request:before_request()
+            return original(phase=phase,records=records,config=config)
+        self.runtime.summarize=generate
+        task=self.create()
+        self.assertEqual(SummaryTask.objects.get(pk=task['id']).state['model_profile'],'base_rag')
+        result=self.finish(task['id'])
+        self.assertEqual(result['status'],'COMPLETED')
+        self.assertTrue(profiles)
+        self.assertEqual(set(profiles),{'base_rag'})
+
+    def test_summary_request_id_cannot_be_reused_for_another_model(self):
+        self.data['summary_request_id']=str(uuid4())
+        self.create()
+        self.data['model_profile']='base_rag'
+        with self.assertRaises(DocumentError) as caught:self.create()
+        self.assertEqual(caught.exception.code,'MESSAGE_CONFLICT')
+
     def test_only_redundant_trailing_known_source_footer_is_separated(self):
         paragraphs=[dict(text='Nội dung tổng hợp. Các nguồn tham khảo: S.1, S.2.',sources=['S1','S2'])]
         normalized,changes=separate_source_footers(paragraphs)
@@ -236,8 +284,8 @@ class SummaryTests(ScopeFixture):
         self.assertIsNone(first['result'])
         result=self.finish(task['id'])
         self.assertEqual(result['status'],'COMPLETED')
-        self.assertEqual(len(attempts[0]),8)
-        self.assertEqual(len(attempts[1]),4)
+        self.assertEqual(len(attempts[0]),4)
+        self.assertEqual(len(attempts[1]),2)
         self.assertEqual(result['result']['coverage']['format_retries'],1)
         self.assertEqual(result['result']['coverage']['generation_attempts'],len(attempts))
         expected=SummaryTask.objects.get(pk=task['id']).state['blocks']
