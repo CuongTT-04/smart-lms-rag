@@ -443,6 +443,7 @@ class SummaryTests(ScopeFixture):
         self.runtime.summarize.assert_called_once()
 
     def test_timeout_never_publishes_partial_output_or_raw_provider_text(self):
+        self.data.update(page_start=2, page_end=2)
         task_id = self.create()['id']
         failure = DocumentError('SUMMARY_GENERATION_FAILED', 'PRIVATE provider text', 503)
         failure.remote_code = 'GENERATION_TIMEOUT'
@@ -452,6 +453,38 @@ class SummaryTests(ScopeFixture):
         self.assertEqual(result['error']['remote_code'], 'GENERATION_TIMEOUT')
         self.assertIsNone(result['result'])
         self.assertNotIn('PRIVATE', str(result))
+
+    @override_settings(AI_SUMMARY_MAP_BATCH_BLOCKS=4)
+    def test_timeout_halves_the_batch_and_keeps_all_source_blocks(self):
+        self.runtime.catalog['chunk-1'] = replace(self.chunks[0], text='Nội dung học liệu. '*500)
+        task_id = self.create()['id']
+        original = self.runtime.summarize.side_effect
+        failed, accepted = [], []
+
+        def generate(**kwargs):
+            records = kwargs['records']
+            if not failed:
+                failed.extend(records)
+                raise DocumentError('GENERATION_TIMEOUT', 'Request timed out', 503)
+            accepted.extend(records)
+            result = original(**kwargs)
+            result['consumed'] = len(records)
+            return result
+
+        self.runtime.summarize.side_effect = generate
+        pending = advance_summary(self.student, task_id, self.runtime)
+        self.assertEqual(pending['status'], 'PENDING')
+        self.assertEqual(pending['progress']['blocks_read'], 0)
+        self.assertIsNone(pending['result'])
+        result = self.finish(task_id)
+        self.assertEqual(result['status'], 'COMPLETED')
+        self.assertEqual(len(failed), 4)
+        self.assertTrue(all(len(call.kwargs['records']) <= 2
+                            for call in self.runtime.summarize.call_args_list[1:]))
+        self.assertEqual(accepted, SummaryTask.objects.get(pk=task_id).state['blocks'])
+        coverage = result['result']['coverage']
+        self.assertEqual(coverage['timeout_retries'], 1)
+        self.assertEqual(coverage['generation_attempts'], self.runtime.summarize.call_count)
 
     def test_expired_task_fails_without_inference(self):
         task_id=self.create()['id']

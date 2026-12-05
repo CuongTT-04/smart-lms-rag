@@ -141,7 +141,8 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         try:
             hits=retrieve_dense_authorized(user,retrieval_question,scope,runtime.index,runtime.embedding,
                 catalog=runtime.catalog,top_k=5,
-                include_procedure_continuations=data['mode']=='qa' and is_full_procedure_question(data['question']))
+                include_procedure_continuations=data['mode']=='qa' and is_full_procedure_question(data['question']),
+                qa_reranker=getattr(runtime, 'qa_reranker', None) if data['mode']=='qa' else None)
         except DocumentError as exc:
             if exc.code == 'RETRIEVAL_NOT_READY':
                 raise

@@ -17,13 +17,20 @@ from .policy import enforce_chat_policy
 from .rag.summary import PROTOCOL, VALIDATION_REASONS, validate_paragraphs
 from .rag.guardrails import check_output_policy
 from .remote import summarize_step
-from .runtime import get_runtime
+from .runtime import get_runtime, setting
 
 MAX_PAGES, MAX_CHUNKS, MAX_CHARACTERS = 20, 300, 600000
 MAP_BATCH_BLOCKS = 8
 REDUCE_BATCH_NOTES = 2
 COMPACT_FINAL_CHARACTERS = 4000
 SOURCE_SECTIONS = 'source_sections_v1'
+
+
+def map_batch_limit():
+    try:
+        return max(1, min(MAP_BATCH_BLOCKS, int(setting('AI_SUMMARY_MAP_BATCH_BLOCKS', MAP_BATCH_BLOCKS))))
+    except (TypeError, ValueError):
+        return MAP_BATCH_BLOCKS
 
 
 def compact_note_blocks(notes):
@@ -138,6 +145,7 @@ def answer_summary(*, user, data, request_id, runtime=None):
     live_scope(user, scope)
     state = dict(checksum=version.checksum_sha256, start=start, end=end, pages=version.page_count,
         synthesis_strategy=SOURCE_SECTIONS,
+        map_batch_blocks=map_batch_limit(),
         sources=sources, blocks=blocks, cursor=0, notes=[], next_notes=[], steps=0, config=deepcopy(runtime.config))
     with transaction.atomic():
         task, created = SummaryTask.objects.get_or_create(user=user, client_request_id=client_id,
@@ -154,6 +162,8 @@ def render_result(task, state):
     citations = [dict(label=index, **{k: v for k, v in source.items() if k != 'source_id'})
         for index, source in enumerate(state['sources'], 1)]
     lines = [paragraph['text'].strip() for paragraph in paragraphs]
+    format_retries = sum(row['attempts'] for row in state.get('source_retries', {}).values())
+    timeout_retries = state.get('timeout_retries', 0)
     return dict(request_id=str(task.pk), mode='summary', status='ANSWERED', answer='\n\n'.join(lines),
         citations=citations, timing=dict(total_ms=round((timezone.now()-task.created_at).total_seconds()*1000, 3)),
         coverage=dict(method=PROTOCOL, citation_scope='input_range', document_id=str(task.document_id), version_id=str(task.version_id),
@@ -164,9 +174,10 @@ def render_result(task, state):
             **({'final_synthesis': state['final_synthesis']} if 'final_synthesis' in state else {}),
             **({'resumed_from_saved_notes': True, 'reused_generation_steps': state['recovery']['reused_steps']}
                if 'recovery' in state else {}),
-            **({'format_retries': sum(row['attempts'] for row in state['source_retries'].values()),
-                'generation_attempts': state['steps']+sum(row['attempts'] for row in state['source_retries'].values())}
-               if state.get('source_retries') else {})))
+            **({'format_retries': format_retries} if format_retries else {}),
+            **({'timeout_retries': timeout_retries} if timeout_retries else {}),
+            **({'generation_attempts': state['steps'] + format_retries + timeout_retries}
+               if format_retries or timeout_retries else {})))
 
 
 def advance_summary(user, task_id, runtime=None):
@@ -194,7 +205,8 @@ def advance_summary(user, task_id, runtime=None):
             state['next_notes'].append(state['notes'].pop())
             state['notes'], state['next_notes'] = state['next_notes'], []
         retry = state.get('source_retries', {}).get(str(state['cursor']), {})
-        batch_size = min(MAP_BATCH_BLOCKS, retry.get('batch_blocks', MAP_BATCH_BLOCKS))
+        batch_size = min(map_batch_limit(), state.get('map_batch_blocks', MAP_BATCH_BLOCKS),
+                         retry.get('batch_blocks', MAP_BATCH_BLOCKS))
         records = state['blocks'][state['cursor']:state['cursor']+batch_size] if phase == 'map' else state['notes'][:REDUCE_BATCH_NOTES]
         compact_final = (phase == 'reduce' and (bool(state.get('final_sections')) or (
             2 <= len(state['notes']) <= 3 and not state['next_notes']
@@ -303,12 +315,21 @@ def advance_summary(user, task_id, runtime=None):
         reason = getattr(error, 'validation_reason', None)
         if isinstance(reason, str) and reason in VALIDATION_REASONS:
             details['reason'] = reason
+        if (task.state.get('synthesis_strategy') == SOURCE_SECTIONS
+                and task.state['cursor'] < len(task.state['blocks'])
+                and 'GENERATION_TIMEOUT' in (safe, remote_code) and len(records) > 1):
+            # Leave the cursor and notes intact, then lower the limit for the rest of this task.
+            resumed = dict(task.state, map_batch_blocks=max(1, len(records)//2),
+                           timeout_retries=task.state.get('timeout_retries', 0) + 1)
+            SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(status='PENDING', error_code='',
+                lease_token=None, lease_expires_at=None, state=resumed)
+            return descriptor(owned_task(user, task.pk))
         if (task.state.get('synthesis_strategy') == SOURCE_SECTIONS and reason == 'SUMMARY_INCOMPLETE_SENTENCE'
                 and task.state['cursor'] < len(task.state['blocks'])):
             retries = deepcopy(task.state.get('source_retries', {}))
             key = str(task.state['cursor'])
             if retries.get(key, {}).get('attempts', 0) < 1:
-                retries[key] = dict(attempts=1, batch_blocks=max(1, MAP_BATCH_BLOCKS//2), reason=reason)
+                retries[key] = dict(attempts=1, batch_blocks=max(1, len(records)//2), reason=reason)
                 SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(status='PENDING',error_code='',
                     lease_token=None,lease_expires_at=None,state={**task.state,'source_retries':retries})
                 return descriptor(owned_task(user,task.pk))

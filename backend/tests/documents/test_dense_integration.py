@@ -7,6 +7,7 @@ import numpy as np
 
 from apps.ai.embeddings.base import EmbeddedChunks, EmbeddingConfig
 from apps.ai.retrieval.index import DenseIndex
+from apps.ai.retrieval.reranker import QAReranker
 from apps.documents.exceptions import DocumentError
 from apps.documents.retrieval_contracts import Chunk
 from apps.documents.retrieval_scope import resolve_scope
@@ -63,6 +64,28 @@ class DenseIntegrationTests(ScopeFixture):
         with patch.object(self.embedding, 'embed_query', return_value=self.vector):
             hits = self.retrieve(self.build([foreign, asdict(self.chunk)]), top_k=1)
         self.assertEqual([hit['chunk_id'] for hit in hits], ['chunk-1'])
+
+    def test_qa_reranks_extra_authorized_candidates_only(self):
+        from apps.documents.dense_retrieval import retrieve_dense_authorized
+
+        ordinary = [replace(self.chunk, chunk_id=f'chunk-{i}') for i in range(1, 6)]
+        matched = replace(self.chunk, chunk_id='chunk-6', text='Lực lượng sản xuất hiện đại')
+        foreign = replace(matched, chunk_id='chunk-0', version_id=str(uuid4()))
+        self.catalog = {chunk.chunk_id: chunk for chunk in [*ordinary, matched, foreign]}
+        index = self.build([asdict(chunk) for chunk in self.catalog.values()])
+        reranker = QAReranker(self.catalog)
+        query = 'Lực lượng sản xuất'
+        args = (self.student, query, self.scope, index, self.embedding)
+        with patch.object(self.embedding, 'embed_query', return_value=self.vector), \
+                patch.object(index, 'search', wraps=index.search) as search:
+            baseline = retrieve_dense_authorized(*args, catalog=self.catalog)
+            pilot = retrieve_dense_authorized(*args, catalog=self.catalog, qa_reranker=reranker)
+        self.assertEqual([call.args[1] for call in search.call_args_list], [5, 20])
+        self.assertEqual(len(pilot), 5)
+        self.assertNotIn(matched.chunk_id, [hit['chunk_id'] for hit in baseline])
+        self.assertIn(matched.chunk_id, [hit['chunk_id'] for hit in pilot])
+        self.assertNotIn(foreign.chunk_id, [hit['chunk_id'] for hit in pilot])
+        self.assertEqual([hit['rank'] for hit in pilot], list(range(1, 6)))
 
     def test_revocation_during_embedding_is_blocked(self):
         def revoke(query):

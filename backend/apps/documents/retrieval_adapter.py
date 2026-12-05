@@ -30,7 +30,8 @@ def assert_scope_and_citations_live(user, scope, *, citations=()):
     return current
 
 
-def retrieve_authorized(user,query,scope,retriever,top_k=5,*,catalog,include_procedure_continuations=False):
+def retrieve_authorized(user,query,scope,retriever,top_k=5,*,catalog,include_procedure_continuations=False,
+                        qa_reranker=None):
     """Catalog must come from load_catalog(server_owned_manifest), not request data.
 
     Provider interface: search(query=..., allowed_version_ids=tuple, top_k=int)
@@ -42,6 +43,11 @@ def retrieve_authorized(user,query,scope,retriever,top_k=5,*,catalog,include_pro
         raise DocumentError('INVALID_TOP_K','top_k must be an integer between 1 and 10.',400)
     current=live_scope(user,scope)
     if not current.allowed_version_ids:return []
+    rerank = qa_reranker if current.mode == 'qa' else None
+    candidate_k = top_k
+    if rerank is not None:
+        from apps.ai.retrieval.reranker import CANDIDATE_LIMIT
+        candidate_k = CANDIDATE_LIMIT
     # An explicitly selected published source absent from the loaded catalog is
     # an indexing/runtime problem, not a negative academic search result.
     if current.document_ids:
@@ -49,13 +55,13 @@ def retrieve_authorized(user,query,scope,retriever,top_k=5,*,catalog,include_pro
         if set(current.allowed_version_ids) - indexed_versions:
             raise DocumentError('RETRIEVAL_NOT_READY',
                 'Học liệu đã chọn chưa sẵn sàng cho AI. Chờ lập chỉ mục hoàn tất rồi thử lại.', 503)
-    try:hits=retriever.search(query=query.strip(),allowed_version_ids=current.allowed_version_ids,top_k=top_k)
+    try:hits=retriever.search(query=query.strip(),allowed_version_ids=current.allowed_version_ids,top_k=candidate_k)
     except DocumentError:
         raise
     except Exception as exc:
         raise DocumentError('RETRIEVAL_UNAVAILABLE','Retrieval service/index unavailable.',503) from exc
     live_scope(user,current)
-    if not isinstance(hits,list) or len(hits)>top_k:
+    if not isinstance(hits,list) or len(hits)>candidate_k:
         raise DocumentError('INVALID_RETRIEVAL','Invalid retrieval output.',503)
     versions={str(v.pk):v for v in DocumentVersion.objects.filter(pk__in=current.allowed_version_ids)}
     def verified_result(cid, score):
@@ -85,6 +91,8 @@ def retrieve_authorized(user,query,scope,retriever,top_k=5,*,catalog,include_pro
         seen.add(cid)
         results.append(verified_result(cid, score))
     results.sort(key=lambda hit:(-hit['score'],hit['chunk_id']))
+    if rerank is not None:
+        results = rerank.rank(query.strip(), results, current.allowed_version_ids)[:top_k]
     if include_procedure_continuations and current.mode == 'qa' and results and top_k > 1:
         from apps.ai.rag.conversation import continues_procedure, starts_procedure
 

@@ -7,6 +7,7 @@ import argparse
 import getpass
 import json
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
@@ -16,6 +17,18 @@ ROOT = Path(__file__).resolve().parents[1]
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
+
+
+def validate_adapter_identity(health, expected_sha256):
+    serving = health.get('serving', {})
+    replicas = serving.get('replicas', [])
+    expected_count = health.get('replicas')
+    if (serving.get('arm') != 'tuned_rag' or type(expected_count) is not int or expected_count < 1
+            or len(replicas) != expected_count or len({r.get('device') for r in replicas}) != expected_count
+            or any(r.get('arm') != 'tuned_rag' or r.get('adapter_sha256') != expected_sha256
+                   or r.get('active_adapter') != 'default' or r.get('tensor_values_match') is not True
+                   or r.get('tokenizer_matches_training') is not True for r in replicas)):
+        raise ValueError('Gateway does not serve the expected adapter on all replicas')
 
 
 def update_env(path, changes):
@@ -41,7 +54,12 @@ def main():
     parser.add_argument('--use-env-token', action='store_true', help='Dung token da luu trong .env, khong in token')
     parser.add_argument('--dual-gpu', action='store_true', help='Chi chap nhan gateway hai replica va profile 1024 token/90 giay')
     parser.add_argument('--chat-memory', action='store_true', help='Yeu cau gateway ho tro chat_history_v1 truoc khi ghi cau hinh')
+    parser.add_argument('--expected-adapter-sha256', help='Kiem adapter dang hoat dong tren moi replica')
+    parser.add_argument('--qa-rerank', choices=('0', '1'), help='Ghi co FAISS + rerank cho hoi dap')
+    parser.add_argument('--check-only', action='store_true', help='Kiem gateway ma khong ghi cau hinh')
     args = parser.parse_args()
+    if args.expected_adapter_sha256 and not re.fullmatch('[0-9a-f]{64}', args.expected_adapter_sha256):
+        parser.error('Can SHA-256 adapter gom 64 ky tu hex thuong.')
     url = args.url.rstrip('/')
     parts = urlsplit(url)
     if (parts.scheme != 'https' or not parts.hostname or parts.username or parts.password
@@ -73,21 +91,29 @@ def main():
             raise ValueError('The two-GPU startup cell is not ready')
         if args.chat_memory and 'chat_history_v1' not in health.get('capabilities', []):
             raise ValueError('Gateway does not support document conversation memory')
+        if args.expected_adapter_sha256:
+            validate_adapter_identity(health, args.expected_adapter_sha256)
     except Exception as exc:
         status = getattr(exc, 'code', None)
         label = str(status) if type(status) is int else type(exc).__name__
         print('Chua ghi cau hinh: health check that bai (' + label + '). Kiem tra URL, token va session Kaggle.')
         return 1
+    if args.check_only:
+        print('Gateway da qua kiem tra danh tinh/cau hinh yeu cau.')
+        return 0
     target = ROOT / ('backend/config/ai/kaggle-dual-gpu.json' if args.dual_gpu
                      else 'backend/config/ai/w4-generation-kaggle.json')
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(config, indent=2) + '\n', encoding='utf-8')
-    update_env(ROOT / '.env', {
+    changes = {
         'AI_GENERATOR': 'apps.ai.remote.generate_answer',
         'AI_GENERATION_CONFIG': str(target) if args.local else '/app/' + target.relative_to(ROOT).as_posix(),
         'AI_INFERENCE_URL': url,
         'AI_INFERENCE_TOKEN': token,
-    })
+    }
+    if args.qa_rerank is not None:
+        changes['AI_QA_RERANK'] = args.qa_rerank
+    update_env(ROOT / '.env', changes)
     print('Ket noi Kaggle thanh cong. Da luu config va token vao .env rieng tu; khong in token.')
     print('Can recreate backend de nhan env moi. Retrieval index/catalog van can preflight rieng.')
     return 0
