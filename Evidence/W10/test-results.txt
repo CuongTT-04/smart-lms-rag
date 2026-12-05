@@ -1,0 +1,38 @@
+W10 automated verification — 2026-12-04 — commit cd81e5a (branch TranTuanCuong_B22DCVT073_W10Tasks)
+Executed via automated commands on user request against running Docker stack + live Kaggle Qwen gateway (<AI_INFERENCE_URL>, token redacted). Pending independent student rerun/confirmation in Evidence/claims.csv.
+
+Backend regression (verify_w9.py --phase regression): 1073 total, 1068 PASS, 5 SKIP, 0 failure/error; 217.427s runner including DB setup/teardown.
+Backend common suite (tests.common): 96 total, 96 PASS, 0 failure/error; 14.339s runner (25.998s wall).
+Legacy documents settings (verify_w9.py --phase legacy): 27 total, 27 PASS, 0 failure/error; 9.190s runner.
+Preflight and serving comparison tools: 28 total, 28 PASS, 0 failure/error; 0.876s runner.
+Isolated live guardrails matrix (verify_w9.py --phase live, Kaggle Qwen2.5-7B-Instruct 2 replicas): 36 total, 36 PASS, 0 failure/error; 202.604s runner.
+Django makemigrations --check --dry-run: No changes detected.
+Django manage.py check: System check identified no issues (0 silenced).
+Frontend: 62 files / 421 PASS (165.41s vitest); eslint --max-warnings 0 exit 0 (21.127s); vite build exit 0 (2.49s, >500 kB chunk size warning).
+
+Raw logs and JSON reports are archived locally outside the submission package at .private/w10-evidence-20261204/.
+
+Reproduce from repository root (PowerShell, Docker backend running + live Kaggle gateway configured in backend env):
+  docker compose exec -T backend mkdir -p /app/scripts /app/data/qa /tmp/w10-check
+  docker compose cp scripts/. backend:/app/scripts
+  docker compose cp data/qa/. backend:/app/data/qa
+  docker compose cp scripts/verify_w9.py backend:/tmp/verify_w9.py
+  docker compose exec -T backend python /tmp/verify_w9.py --phase regression --output /tmp/w10-check/regression
+  docker compose exec -T backend python manage.py test tests.common --settings=config.settings.test --verbosity=2
+  docker compose exec -T backend python /tmp/verify_w9.py --phase legacy --output /tmp/w10-check/legacy
+  docker compose exec -T -w /app -e PYTHONPATH=/app:/app/backend backend python -m unittest -v scripts.tests.test_guardrails_preflight scripts.tests.test_serving_comparison
+  docker compose exec -T backend python /tmp/verify_w9.py --phase live --output /tmp/w10-check/live
+  docker compose exec -T backend python manage.py makemigrations --check --dry-run
+  docker compose exec -T backend python manage.py check
+  npm.cmd --prefix frontend run lint
+  npm.cmd --prefix frontend test -- --maxWorkers=2
+  npm.cmd --prefix frontend run build
+
+Skipped tests in this environment (5 optional real parser/inference dependency checks):
+- apps.ai.tests.test_summary_generation.SummaryGenerationTests.test_actual_production_grammar_prevents_parenthetical_repetition
+- apps.ai.tests.test_summary_generation.SummaryGenerationTests.test_complete_sentence_grammar_with_real_lmfe_parser_when_available
+- apps.ai.tests.test_summary_generation.SummaryGenerationTests.test_real_decoder_cannot_attach_another_terms_source_present_definition
+- apps.ai.tests.test_summary_generation.SummaryGenerationTests.test_source_supported_expansions_and_nested_formulas_are_not_banned
+- tests.ai.test_tutoring.TutoringTests.test_state_grammar_is_supported_by_actual_lmfe_when_available
+
+Note: Historical W09 evidence package (Evidence/W09/) including 2026-11-28 UI/SMTP screenshots remains unchanged.

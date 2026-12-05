@@ -78,3 +78,17 @@ def parse_answer(text, contexts, *, reject_cjk_output=True):
     answer = _LABEL.sub(lambda match: f"[{mapping[int(match.group(1))]}]", text)
     references = tuple(Reference(index, visible[int(label)]) for index, label in enumerate(labels, 1))
     return "ANSWERED", answer, references, tuple(mapping.items())
+
+
+def parse_general_answer(text, *, reject_cjk_output=True):
+    """Validate opt-in general-knowledge output: no fake course citations allowed."""
+    if not isinstance(text, str) or not text.strip():
+        _invalid("EMPTY_OUTPUT", "The model returned empty text.")
+    text = text.strip()
+    if "INSUFFICIENT_EVIDENCE" in text or text.startswith(("{", "```")):
+        _invalid("MIXED_OUTPUT_FORMAT", "General knowledge output uses a disallowed format.")
+    if reject_cjk_output and _CJK.search(text):
+        _invalid("UNEXPECTED_CJK", "Output contains unexpected CJK text for this Vietnamese baseline.")
+    if _LABEL.search(text) or re.search(r"\[S[0-9]+\]|\(S[0-9]+\)", text):
+        _invalid("UNKNOWN_CITATION", "General knowledge output must not fabricate course citations.")
+    return "ANSWERED", text, (), ()

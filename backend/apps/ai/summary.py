@@ -4,6 +4,7 @@ from datetime import timedelta
 import re
 from uuid import uuid4
 
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 from apps.documents.exceptions import DocumentError
@@ -13,13 +14,13 @@ from apps.documents.retrieval_contracts import Chunk
 from apps.documents.retrieval_scope import resolve_scope
 from .models import ChatResponseRecord, SummaryTask
 from .policy import enforce_chat_policy
-from .rag.summary import PROTOCOL, VALIDATION_REASONS, validate_paragraphs
+from .rag.summary import PROTOCOL, VALIDATION_REASONS, validate_paragraphs, clean_summary_text
 from .rag.guardrails import check_output_policy
 from .remote import summarize_step
 from .runtime import get_runtime, setting
 
 MAX_PAGES, MAX_CHUNKS, MAX_CHARACTERS = 20, 300, 600000
-MAP_BATCH_BLOCKS = 8
+MAP_BATCH_BLOCKS = 4
 REDUCE_BATCH_NOTES = 2
 COMPACT_FINAL_CHARACTERS = 4000
 SOURCE_SECTIONS = 'source_sections_v1'
@@ -107,7 +108,8 @@ def answer_summary(*, user, data, request_id, runtime=None):
     client_id = data.get('summary_request_id') or request_id
     previous = SummaryTask.objects.filter(user=user, client_request_id=client_id).first()
     if previous:
-        if previous.selector != selector or previous.state['start'] != start or previous.state['end'] != end:
+        if (previous.selector != selector or previous.state['start'] != start or previous.state['end'] != end
+                or previous.state.get('model_profile','tuned_rag') != data.get('model_profile','tuned_rag')):
             raise DocumentError('MESSAGE_CONFLICT', 'Mã tóm tắt đã được dùng cho phạm vi khác.', 409)
         return descriptor(owned_task(user, previous.pk))
     runtime = runtime or get_runtime()
@@ -132,24 +134,28 @@ def answer_summary(*, user, data, request_id, runtime=None):
         sources.append(dict(source_id=source_id, chunk_id=chunk.chunk_id, excerpt=chunk.text,
             document_id=chunk.document_id, version_id=chunk.version_id, document_title=chunk.document_title,
             page_number=chunk.page_number, section_title=chunk.section_title))
+        learning_text = clean_summary_text(chunk.text)
+        if not learning_text.strip():
+            learning_text = ' '  # A cover/image-only source is scanned without invented prose.
         offset = 0
-        while offset < len(chunk.text):
-            stop = min(offset + 700, len(chunk.text))
-            if stop < len(chunk.text):
-                boundary = chunk.text.rfind(' ', offset + 350, stop)
+        while offset < len(learning_text):
+            stop = min(offset + 700, len(learning_text))
+            if stop < len(learning_text):
+                boundary = learning_text.rfind(' ', offset + 350, stop)
                 if boundary > offset:
                     stop = boundary + 1
-            blocks.append(dict(id=f'B{len(blocks)+1}', source_id=source_id, text=chunk.text[offset:stop]))
+            blocks.append(dict(id=f'B{len(blocks)+1}', source_id=source_id, text=learning_text[offset:stop]))
             offset = stop
     live_scope(user, scope)
     state = dict(checksum=version.checksum_sha256, start=start, end=end, pages=version.page_count,
-        synthesis_strategy=SOURCE_SECTIONS,
-        map_batch_blocks=map_batch_limit(),
+        synthesis_strategy=SOURCE_SECTIONS, source_preparation='learning_text_v1',
+        map_batch_blocks=map_batch_limit(), model_profile=data.get('model_profile','tuned_rag'),
         sources=sources, blocks=blocks, cursor=0, notes=[], next_notes=[], steps=0, config=deepcopy(runtime.config))
     with transaction.atomic():
         task, created = SummaryTask.objects.get_or_create(user=user, client_request_id=client_id,
             defaults=dict(document_id=version.document_id, version=version, selector=selector, state=state))
-        if not created and (task.selector != selector or task.state['start'] != start or task.state['end'] != end):
+        if not created and (task.selector != selector or task.state['start'] != start or task.state['end'] != end
+                            or task.state.get('model_profile','tuned_rag') != data.get('model_profile','tuned_rag')):
             raise DocumentError('MESSAGE_CONFLICT', 'Mã tóm tắt đã được dùng.', 409)
     return descriptor(owned_task(user, task.pk))
 
@@ -185,6 +191,12 @@ def advance_summary(user, task_id, runtime=None):
         task = SummaryTask.objects.select_for_update().get(pk=task.pk)
         if task.status in ('COMPLETED', 'FAILED'):
             return descriptor(task)
+        if (task.state.get('synthesis_strategy') == SOURCE_SECTIONS
+                and task.state.get('source_preparation') != 'learning_text_v1'):
+            task.status, task.error_code = 'FAILED', 'SUMMARY_EXPIRED'
+            task.lease_token, task.lease_expires_at = None, None
+            task.save(update_fields=['status', 'error_code', 'lease_token', 'lease_expires_at', 'updated_at'])
+            return descriptor(task)
         if task.status == 'PROCESSING' and task.lease_expires_at > timezone.now():
             return descriptor(task)
         if timezone.now()-task.created_at > timedelta(minutes=30) or task.state['steps'] >= 100:
@@ -218,12 +230,16 @@ def advance_summary(user, task_id, runtime=None):
         runtime = runtime or get_runtime()
         if runtime.config != state['config']:
             raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Cấu hình đã đổi giữa tiến trình tóm tắt. Vui lòng tạo lại.', 503)
-        generate = getattr(runtime, 'summarize', summarize_step)
+        generate = getattr(runtime, 'summarize', None) or summarize_step
         owned_task(user, task.pk)
         from .operations import generation_slot
         with generation_slot(user, 'summary') as admitted:
             owned_task(user, task.pk)
-            output = admitted(generate, phase=generation_phase, records=generation_records, config=runtime.config)
+            from .services import model_arguments
+            import inspect
+            live_options = dict(before_request=lambda:owned_task(user,task.pk)) if 'before_request' in inspect.signature(generate).parameters else {}
+            output = admitted(generate, phase=generation_phase, records=generation_records, config=runtime.config,
+                              **model_arguments(generate,state), **live_options)
             if (not isinstance(output, dict) or set(output) != {'protocol', 'phase', 'consumed', 'input_tokens', 'paragraphs'}
                     or output['protocol'] != PROTOCOL or output['phase'] != generation_phase
                     or type(output['consumed']) is not int or not (1 if generation_phase == 'map' else 2) <= output['consumed'] <= len(generation_records)
@@ -293,7 +309,15 @@ def advance_summary(user, task_id, runtime=None):
                     raise DocumentError('SUMMARY_SOURCE_INCOMPLETE', 'Chưa tổng hợp được nội dung từ nguồn.', 503)
                 current.save()
             return descriptor(owned_task(user, current.pk))
+    except PermissionDenied:
+        SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(
+            status='PENDING', lease_token=None, lease_expires_at=None)
+        raise
     except Exception as error:
+        if isinstance(error, DocumentError) and error.code in ('AI_NOT_ALLOWED', 'AUTH_REQUIRED', 'NOT_FOUND'):
+            SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(
+                status='PENDING', lease_token=None, lease_expires_at=None)
+            raise
         code = getattr(error, 'code', 'SUMMARY_GENERATION_FAILED')
         safe = code if code in ('GENERATION_BUSY', 'GENERATION_CONFIG_MISMATCH', 'GENERATION_UNAVAILABLE',
             'SUMMARY_SOURCE_INCOMPLETE', 'SCOPE_CHANGED', 'CHAT_SUPERSEDED',

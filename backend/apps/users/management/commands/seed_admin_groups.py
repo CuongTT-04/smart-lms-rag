@@ -10,7 +10,7 @@ from apps.users.models import User
 GROUPS = {
     'OHAYO Admin Read': {'users.view_user', 'users.view_teacherapproval', 'users.view_teacherapprovalevent',
         'users.view_institution', 'users.view_platform_overview', 'admin.view_logentry',
-        'ai.view_generationevent', 'documents.view_ingestionjob'},
+        'ai.view_generationevent', 'documents.view_ingestionjob', 'documents.view_material_report'},
     'OHAYO Account Manager': {'users.view_user', 'users.add_user', 'users.change_user',
         'users.view_teacherapproval', 'users.change_teacherapproval', 'users.view_teacherapprovalevent',
         'admin.view_logentry'},

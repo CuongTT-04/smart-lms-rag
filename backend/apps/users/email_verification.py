@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.utils.module_loading import import_string
 
 from .models import EmailVerificationToken, User
-from .rate_limit import check_and_increment, check_and_set_cooldown
+from .rate_limit import check_and_increment, check_and_set_cooldown, check_cooldown, check_counter
 
 logger = logging.getLogger(__name__)
 _email_verified_hooks = []
@@ -24,6 +24,12 @@ class EmailVerificationRateLimited(Exception):
         super().__init__(detail)
         self.detail = detail
         self.retry_after = max(1, int(retry_after))
+
+
+class EmailVerificationDeliveryError(Exception):
+    def __init__(self, detail="Unable to deliver verification email right now. Please try again later."):
+        super().__init__(detail)
+        self.detail = detail
 
 
 def register_email_verified_hook(handler):
@@ -71,7 +77,7 @@ def send_email_verification(*, actor):
         return {"already_verified": True, "email_verified": True}
 
     cooldown_seconds = int(getattr(settings, "EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS", 60))
-    ok_cooldown, retry_after = check_and_set_cooldown(
+    ok_cooldown, retry_after = check_cooldown(
         "email_verify_cooldown", str(user.pk), cooldown_seconds=cooldown_seconds,
     )
     if not ok_cooldown:
@@ -80,7 +86,7 @@ def send_email_verification(*, actor):
         )
 
     max_per_hour = int(getattr(settings, "EMAIL_VERIFICATION_MAX_PER_HOUR", 3))
-    ok_hourly, hourly_retry = check_and_increment(
+    ok_hourly, hourly_retry = check_counter(
         "email_verify_hourly", str(user.pk), limit=max_per_hour, window_seconds=3600,
     )
     if not ok_hourly:
@@ -99,10 +105,7 @@ def send_email_verification(*, actor):
             raise ValidationError({"detail": ["Account is not active."]})
         if locked_user.email_verified:
             return {"already_verified": True, "email_verified": True}
-        EmailVerificationToken.objects.filter(
-            user=locked_user, used_at__isnull=True, invalidated_at__isnull=True,
-        ).update(invalidated_at=now)
-        EmailVerificationToken.objects.create(
+        new_token = EmailVerificationToken.objects.create(
             user=locked_user,
             email=(locked_user.email or "").strip().lower(),
             email_version=locked_user.email_version,
@@ -122,9 +125,19 @@ def send_email_verification(*, actor):
             [target_email],
             fail_silently=False,
         )
-    except Exception:
-        # Never log raw verification tokens or leak SMTP secrets.
+    except Exception as exc:
+        # Never log raw verification tokens or leak SMTP secrets; keep any previous working link valid.
+        EmailVerificationToken.objects.filter(pk=new_token.pk, used_at__isnull=True).update(invalidated_at=timezone.now())
         logger.error("Email verification delivery failed for user %s.", user.pk)
+        raise EmailVerificationDeliveryError() from exc
+
+    with transaction.atomic():
+        User.objects.select_for_update().get(pk=user.pk)
+        EmailVerificationToken.objects.filter(
+            user_id=user.pk, used_at__isnull=True, invalidated_at__isnull=True,
+        ).exclude(pk=new_token.pk).update(invalidated_at=timezone.now())
+    check_and_set_cooldown("email_verify_cooldown", str(user.pk), cooldown_seconds=cooldown_seconds)
+    check_and_increment("email_verify_hourly", str(user.pk), limit=max_per_hour, window_seconds=3600)
     return {"already_verified": False, "email_verified": False}
 
 
@@ -153,8 +166,6 @@ def confirm_email_verification(*, token):
         record.email_version != user.email_version
         or record.email.strip().lower() != (user.email or "").strip().lower()
     ):
-        record.invalidated_at = now
-        record.save(update_fields=["invalidated_at"])
         raise invalid
 
     record.used_at = now

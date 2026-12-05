@@ -8,13 +8,22 @@ def resolve_target(item, user):
     if user.role == 'STUDENT' and item.kind in ['JOIN_REJECTED', 'ENROLLMENT_WITHDRAWN', 'ACCESS_CHANGED']:
         return {'enrollment': True}
     if context.get('admin'):
-        if user.role != 'ADMIN':
+        from apps.notifications.events import admin_has_live_permission
+        has_user_target = bool(context.get('user_id'))
+        has_report_target = bool(context.get('report'))
+        can_view_user = admin_has_live_permission(user, 'users.view_user')
+        can_view_report = admin_has_live_permission(user, 'documents.view_material_report')
+        if has_user_target and not can_view_user:
+            raise NotFound('Nội dung không còn khả dụng.')
+        if has_report_target and not can_view_report:
+            raise NotFound('Nội dung không còn khả dụng.')
+        if not has_user_target and not has_report_target and not (can_view_user or can_view_report):
             raise NotFound('Nội dung không còn khả dụng.')
         detail = {}
-        if context.get('user_id'):
+        if has_user_target:
             from apps.users.models import User
             detail = User.objects.filter(pk=context['user_id']).values('username', 'email', 'full_name', 'role', 'status').first() or {}
-        return {'admin': True, 'account': detail, 'report': context.get('report', {})}
+        return {'admin': True, 'account': detail, 'report': context.get('report', {}) if has_report_target else {}}
     course_id = context.get('course_id')
     if not course_id:
         return {}

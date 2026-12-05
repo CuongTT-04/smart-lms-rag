@@ -2,7 +2,7 @@ import { apiRequest } from '../../services/api'
 
 export async function adminRequest(path, options) {
   try { return await apiRequest(`/operations/${path}`, options) } catch (error) {
-    if (error.status === 401) window.dispatchEvent(new Event('ohayo:session-expired'))
+    if (error.status === 401) window.dispatchEvent(new CustomEvent('ohayo:session-expired', { detail: { notice: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' } }))
     if (error.status === 403 && path !== 'capabilities/') window.dispatchEvent(new Event('ohayo:admin-permissions-changed'))
     throw error
   }

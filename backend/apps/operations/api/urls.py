@@ -4,10 +4,12 @@ from .account_views import (AccountListView, AccountDetailView, AccountRoleView,
                            TeacherListView, TeacherDecisionView, TeacherHistoryView)
 from .overview_views import OverviewView
 from .workspace_views import CapabilitiesView, OperationsHealthView
+from .ai_limits import AILimitsView
 
 app_name = "operations"
 
 urlpatterns = [
+    path('ai-limits/', AILimitsView.as_view(), name='ai-limits'),
     path('capabilities/', CapabilitiesView.as_view(), name='capabilities'),
     path('health/', OperationsHealthView.as_view(), name='health'),
     path('overview/', OverviewView.as_view(), name='overview'),

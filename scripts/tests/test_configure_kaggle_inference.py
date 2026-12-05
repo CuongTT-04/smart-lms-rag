@@ -24,8 +24,10 @@ class ConfigureKaggleTests(unittest.TestCase):
             env=root/'.env';env.write_text('AI_INFERENCE_TOKEN='+'x'*40+'\nKEEP_ME=yes\n')
             before=env.read_bytes()
             config=json.loads((ROOT/'backend/config/ai/kaggle-dual-gpu.json').read_text())
+            if 'completion_v1' in (capabilities or []):config.pop('prompt_version',None)
             response=io.BytesIO(json.dumps({'ready':True,'replicas':replicas,'config':config,
-                'capabilities':capabilities or [], 'serving':serving or {}}).encode())
+                'capabilities':capabilities or [], 'serving':serving or {},
+                'model_profiles':['base_rag','tuned_rag'] if 'completion_v1' in (capabilities or []) else []}).encode())
             output=io.StringIO()
             with patch.object(module,'ROOT',root), patch.object(module,'build_opener',return_value=SimpleNamespace(open=lambda *a,**kw:response)), \
                     patch('sys.argv',['configure','--url','https://example.test','--dual-gpu','--use-env-token']
@@ -41,6 +43,17 @@ class ConfigureKaggleTests(unittest.TestCase):
         self.assertTrue(exists)
         self.assertIn('AI_GENERATION_CONFIG=/app/backend/config/ai/kaggle-dual-gpu.json',env)
         self.assertIn('KEEP_ME=yes',env)
+
+    def test_backend_pipeline_switches_only_after_completion_protocol_is_verified(self):
+        args=('--backend-pipeline',)
+        status,env,before,exists=self.run_config(2,extra_args=args)
+        self.assertEqual(status,1)
+        self.assertEqual(env,before)
+        self.assertFalse(exists)
+        status,env,_,exists=self.run_config(2,capabilities=['completion_v1','model_profiles_v1'],extra_args=args)
+        self.assertEqual(status,0)
+        self.assertTrue(exists)
+        self.assertIn('AI_GENERATOR=apps.ai.backend_inference.generate_answer',env.decode())
 
     def test_one_replica_does_not_change_env_or_write_dual_config(self):
         status,env,before,exists=self.run_config(1)

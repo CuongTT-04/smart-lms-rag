@@ -14,7 +14,7 @@ function draftOf(user) {
 
 const emptyPasswords = () => ({ current_password: '', password: '', password_confirm: '' })
 
-export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, onLogout, logoutPending = false }) {
+export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, onLogout, logoutPending = false, onNotification }) {
   const [tab, setTab] = useState('identity')
   const [draft, setDraft] = useState(() => draftOf(user))
   const [passwords, setPasswords] = useState(emptyPasswords)
@@ -60,13 +60,20 @@ export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, o
     setTab(next); setFields({}); setError(''); setNotice(''); setPasswords(emptyPasswords())
   }
 
+  function showNotice(message, variant = 'success') {
+    if (onNotification) onNotification(message, variant)
+    else { setNoticeVariant(variant); setNotice(message) }
+  }
+
   function failed(failure) {
     if ([401, 403].includes(failure.status)) {
       onSessionExpired?.('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
       return
     }
     const result = profileErrors(failure)
-    showFields(result.fields); setError(result.message)
+    showFields(result.fields)
+    if (onNotification) onNotification(result.message, 'error')
+    else setError(result.message)
   }
 
   async function save(event) {
@@ -85,7 +92,7 @@ export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, o
     } else {
       const original = draftOf(user)
       const changed = Object.fromEntries(names.filter((name) => draft[name] !== original[name]).map((name) => [name, draft[name]]))
-      if (!Object.keys(changed).length) { setNoticeVariant('info'); setNotice('Chưa có thay đổi để lưu.'); return }
+      if (!Object.keys(changed).length) { showNotice('Chưa có thay đổi để lưu.', 'info'); return }
       if (tab === 'identity') {
         if ('username' in changed && !draft.username.trim()) errors.username = 'Vui lòng nhập tên đăng nhập.'
         if ('full_name' in changed && !draft.full_name.trim()) errors.full_name = 'Vui lòng nhập họ và tên.'
@@ -107,7 +114,7 @@ export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, o
         onUserUpdated?.(result.user)
         const updated = draftOf(result.user)
         setDraft((previous) => ({ ...previous, ...Object.fromEntries(names.map((name) => [name, updated[name]])) }))
-        setNoticeVariant('success'); setNotice('Đã lưu thay đổi.')
+        showNotice('Đã lưu thay đổi.')
       }
     } catch (failure) { failed(failure) }
     finally { busy.current = false; setPending('') }
@@ -135,7 +142,7 @@ export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, o
       const updated = remove ? (await updateProfile({ avatar_url: '' })).user : await uploadAvatar(file)
       onUserUpdated?.(updated)
       setDraft((previous) => ({ ...previous, avatar_url: updated.avatar_url || '' }))
-      cancelFile(); setNoticeVariant('success'); setNotice(remove ? 'Đã xóa ảnh đại diện.' : 'Đã cập nhật ảnh đại diện.')
+      cancelFile(); showNotice(remove ? 'Đã xóa ảnh đại diện.' : 'Đã cập nhật ảnh đại diện.')
     } catch (failure) { failed(failure) }
     finally { busy.current = false; setPending('') }
   }

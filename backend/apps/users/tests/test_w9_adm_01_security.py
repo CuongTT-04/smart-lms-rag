@@ -313,13 +313,120 @@ class CsrfAndLoginRateLimitTests(TestCase):
         self.assertIn("Retry-After", throttled)
 
     def test_production_settings_enforce_secure_defaults(self):
-        from config.settings import base, production
-        self.assertFalse(production.PASSWORD_RESET_PREVIEW)
-        self.assertTrue(production.CSRF_COOKIE_SECURE)
-        self.assertTrue(production.JWT_REFRESH_COOKIE_SECURE)
+        import importlib
+        import os
+        import sys
+        from unittest.mock import patch
+        from django.core.exceptions import ImproperlyConfigured
+        from config.settings import base
+
+        strong_secret = "prod-ohayo-verified-secret-key-9876543210-abcdefghij-klmnop"
+        with patch.dict(os.environ, {
+            "DJANGO_SECRET_KEY": strong_secret,
+            "DJANGO_ALLOWED_HOSTS": "lms.example.edu.vn",
+            "DJANGO_DEBUG": "true",
+        }, clear=False):
+            sys.modules.pop("config.settings.production", None)
+            production = importlib.import_module("config.settings.production")
+            self.assertFalse(production.DEBUG)
+            self.assertFalse(production.PASSWORD_RESET_PREVIEW)
+            self.assertTrue(production.CSRF_COOKIE_SECURE)
+            self.assertTrue(production.JWT_REFRESH_COOKIE_SECURE)
+
+        with patch.dict(os.environ, {"DJANGO_SECRET_KEY": "", "DJANGO_ALLOWED_HOSTS": "lms.example.edu.vn"}, clear=False):
+            sys.modules.pop("config.settings.production", None)
+            with self.assertRaises(ImproperlyConfigured):
+                importlib.import_module("config.settings.production")
+
         self.assertEqual(base.LOGIN_MAX_ATTEMPTS_PER_ACCOUNT, 10)
         self.assertEqual(base.LOGIN_ACCOUNT_WINDOW_SECONDS, 900)
         self.assertEqual(base.LOGIN_MAX_ATTEMPTS_PER_IP, 30)
         self.assertEqual(base.LOGIN_IP_WINDOW_SECONDS, 60)
         self.assertEqual(base.EMAIL_VERIFICATION_MAX_PER_HOUR, 3)
         self.assertEqual(base.EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS, 60)
+
+    @override_settings(LOGIN_MAX_ATTEMPTS_PER_ACCOUNT=50, LOGIN_MAX_ATTEMPTS_PER_IP=3, RATE_LIMIT_TRUSTED_PROXY_COUNT=0)
+    def test_spoofed_x_forwarded_for_cannot_bypass_login_ip_rate_limit(self):
+        client = APIClient()
+        for idx in range(3):
+            resp = client.post(
+                self.login_url,
+                {"username": f"spoof_{idx}", "password": "wrong"},
+                format="json",
+                REMOTE_ADDR="10.0.0.5",
+                HTTP_X_FORWARDED_FOR=f"198.51.100.{idx + 1}",
+            )
+            self.assertEqual(resp.status_code, 401)
+        throttled = client.post(
+            self.login_url,
+            {"username": "csrf_student", "password": PASSWORD},
+            format="json",
+            REMOTE_ADDR="10.0.0.5",
+            HTTP_X_FORWARDED_FOR="203.0.113.99",
+        )
+        self.assertEqual(throttled.status_code, 429)
+
+    def test_smtp_failure_returns_503_preserves_prior_link_and_quota(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from apps.users.email_verification import confirm_email_verification
+        import re
+
+        self.user.email_verified_at = None
+        self.user.save(update_fields=["email_verified_at"])
+        client = APIClient()
+        client.force_authenticate(self.user)
+
+        first = client.post("/api/users/email-verification/send/", format="json")
+        self.assertEqual(first.status_code, 200)
+        match = re.search(r"token=([A-Za-z0-9_\-]+)", mail.outbox[-1].body)
+        self.assertIsNotNone(match)
+        first_token = match.group(1)
+        cache.clear()
+
+        with patch("apps.users.email_verification.send_mail", side_effect=OSError("SMTP down")):
+            failed = client.post("/api/users/email-verification/send/", format="json")
+        self.assertEqual(failed.status_code, 503)
+
+        # Previous working link remains valid and quota was not burned by failed SMTP send.
+        verified = confirm_email_verification(token=first_token)
+        self.assertTrue(verified.email_verified)
+
+    def test_password_change_and_reset_bump_auth_version_and_close_sockets(self):
+        from unittest.mock import patch
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+        from apps.documents.access import refresh_live_user
+        from apps.documents.exceptions import DocumentError
+        from apps.users.authentication import VersionedJWTAuthentication, issue_access_token
+        from apps.users.services import confirm_password_reset, update_user_profile
+
+        before = self.user.auth_version
+        token = issue_access_token(self.user)
+        authed_user = VersionedJWTAuthentication().get_user(token)
+        with patch("apps.users.services._schedule_close_user_sockets") as close_sockets:
+            update_user_profile(
+                actor=self.user,
+                changes={
+                    "current_password": PASSWORD,
+                    "password": "New-Strong-Password-2026!",
+                    "password_confirm": "New-Strong-Password-2026!",
+                },
+            )
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.auth_version, before + 1)
+        close_sockets.assert_called_once_with(self.user.pk)
+
+        # Mid-flight request authenticated before bump must fail live recheck.
+        with self.assertRaises(DocumentError) as caught:
+            refresh_live_user(authed_user)
+        self.assertEqual((caught.exception.code, caught.exception.status), ("AUTH_REQUIRED", 401))
+
+        uid = urlsafe_base64_encode(force_bytes(self.user.pk))
+        reset_token = default_token_generator.make_token(self.user)
+        with patch("apps.users.services._schedule_close_user_sockets") as close_sockets:
+            confirm_password_reset(uid=uid, token=reset_token, password="Reset-Strong-Password-2026!")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.auth_version, before + 2)
+        close_sockets.assert_called_once_with(self.user.pk)

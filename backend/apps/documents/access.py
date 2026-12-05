@@ -14,9 +14,10 @@ def course_model():
 def refresh_live_user(user):
     if not getattr(user, "is_authenticated", False):
         raise DocumentError("AUTH_REQUIRED", "Authentication required.", 401)
+    snapshot = getattr(user, "_auth_snapshot", None)
     if getattr(user, "pk", None) is not None and hasattr(user, "refresh_from_db"):
         try:
-            user.refresh_from_db(fields=["is_active", "status", "role"])
+            user.refresh_from_db(fields=["is_active", "status", "role", "auth_version", "password"])
         except user.__class__.DoesNotExist as exc:
             raise DocumentError("AUTH_REQUIRED", "Authentication required.", 401) from exc
         except (FieldError, TypeError):
@@ -25,6 +26,8 @@ def refresh_live_user(user):
             except user.__class__.DoesNotExist as exc:
                 raise DocumentError("AUTH_REQUIRED", "Authentication required.", 401) from exc
     if not user.is_active or getattr(user, "status", "ACTIVE") != "ACTIVE":
+        raise DocumentError("AUTH_REQUIRED", "Authentication required.", 401)
+    if snapshot is not None and (getattr(user, "auth_version", None), getattr(user, "password", None)) != snapshot:
         raise DocumentError("AUTH_REQUIRED", "Authentication required.", 401)
     return user
 

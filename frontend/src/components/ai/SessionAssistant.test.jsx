@@ -198,3 +198,31 @@ it('retries a failed next step with the original action and previous hint', asyn
   await waitFor(()=>expect(sendChat).toHaveBeenCalledTimes(3))
   expect(sendChat.mock.calls[2][0]).toEqual(sendChat.mock.calls[1][0])
 })
+
+it('supports opt-in general knowledge mode in standalone QA and hides the switch in exercise hint mode', async () => {
+  sendChat.mockResolvedValueOnce({
+    request_id: 'gen-2',
+    status: 'ANSWERED',
+    mode: 'general',
+    knowledge_source: 'general',
+    answer: 'TCP bảo đảm truyền tin cậy qua cơ chế bắt tay ba bước.',
+    citations: [],
+  })
+  const view = render(<SessionAssistant scope={scope} />)
+  const source = screen.getByRole('combobox', { name: 'Chế độ' })
+  const model = screen.getByRole('combobox', { name: 'Mô hình AI' })
+  await userEvent.click(model)
+  await userEvent.click(screen.getByRole('option', { name: 'Base RAG', exact: true }))
+  expect(model).toHaveTextContent('Base RAG')
+  expect(sendChat).not.toHaveBeenCalled()
+  await userEvent.click(source)
+  await userEvent.click(screen.getByRole('option', { name: 'Kiến thức tổng quát', exact: true }))
+  expect(source).toHaveTextContent('Kiến thức tổng quát')
+  expect(screen.getByText('Ayo có thể sai - Hãy đối chiếu với học liệu')).toBeVisible()
+  await userEvent.type(screen.getByRole('textbox', { name: 'Câu hỏi cho ayo' }), 'TCP là gì?{Enter}')
+  expect(await screen.findByText('Kiến thức tổng quát · Không trích dẫn từ học liệu khóa học')).toBeVisible()
+  expect(sendChat).toHaveBeenCalledWith({ ...scope, model_profile: 'base_rag', mode: 'general', question: 'TCP là gì?' }, expect.anything())
+  view.rerender(<SessionAssistant scope={scope} exercise={{ assessment_id: 'a1' }} />)
+  expect(screen.queryByRole('combobox', { name: 'Chế độ' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('combobox', { name: 'Mô hình AI' })).not.toBeInTheDocument()
+})

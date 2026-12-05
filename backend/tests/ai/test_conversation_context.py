@@ -19,6 +19,14 @@ class Counter:
 
 
 class ConversationContextTests(TestCase):
+    def test_retrieval_keeps_explicit_topic_across_a_chain_of_pronoun_questions(self):
+        from apps.ai.rag.conversation import retrieval_query
+        history = [dict(question='ALU là gì?', answer='Khối số học và logic.'),
+                   dict(question='Nó có mấy cổng?', answer='Hai cổng vào, một cổng ra.')]
+        self.assertIn('ALU là gì?', retrieval_query('Khối đó thực hiện nhóm phép toán nào?', history))
+        history.append(dict(question='Khối điều khiển CU có chức năng gì?', answer='Điều khiển CPU.'))
+        self.assertNotIn('ALU', retrieval_query('Nó điều khiển theo tín hiệu nào?', history))
+
     def setUp(self):
         self.provider = Counter()
         self.config = GenerationConfig(model=self.provider.config)

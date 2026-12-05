@@ -7,6 +7,27 @@ NEW_MIGRATION = "0003_accesspolicy_classroom_enrollment_joinrequest_and_more"
 
 
 class EnrollmentMigrationTests(TransactionTestCase):
+    def test_pricing_removal_preserves_admission_policy_and_rejects_nonfree_data(self):
+        previous = [("courses", "0016_documentcompletion")]
+        target = [("courses", "0017_remove_course_pricing")]
+        executor = MigrationExecutor(connection)
+        executor.migrate(previous)
+        historical = executor.loader.project_state(previous).apps
+        course = historical.get_model("courses", "Course").objects.create(title="Existing class")
+        policies = historical.get_model("courses", "AccessPolicy").objects
+        policy = policies.create(course=course, access_type="PAID", price=25, require_approval=True)
+        try:
+            with self.assertRaisesMessage(RuntimeError, "Resolve non-free course policies"):
+                MigrationExecutor(connection).migrate(target)
+            policy.refresh_from_db()
+            self.assertEqual(policy.price, 25)
+        finally:
+            policies.filter(pk=policy.pk).update(access_type="FREE", price=0)
+            executor = MigrationExecutor(connection)
+            executor.migrate(executor.loader.graph.leaf_nodes())
+        current = executor.loader.project_state(target).apps.get_model("courses", "AccessPolicy")
+        self.assertTrue(current.objects.get(pk=policy.pk, course_id=course.pk).require_approval)
+
     def test_existing_memberships_are_preserved_and_invitations_retired(self):
         executor = MigrationExecutor(connection)
         executor.migrate([("courses", "0002_single_course_owner")])

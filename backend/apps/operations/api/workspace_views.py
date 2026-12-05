@@ -23,6 +23,7 @@ CAPABILITIES = {
     'edit_institution': ('users.change_institution',),
     'import_institutions': ('users.add_institution', 'users.change_institution'),
     'operations': ('ai.view_generationevent',),
+    'edit_ai_limits': ('ai.view_generationevent', 'ai.change_aiusagepolicy'),
 }
 
 

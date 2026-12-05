@@ -19,7 +19,7 @@
 .material-danger-button:hover:not(:disabled) { background: #9e2626; border-color: #9e2626; }
 .material-danger-button:focus-visible { outline: 3px solid #e78282; outline-offset: 3px; }
 .material-danger-button:disabled { opacity: .6; cursor: not-allowed; }
-.material-remove-layer { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: #10291fc0; }
+.material-remove-layer { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 24px; background: #10291fc0; }
 .material-remove-dialog { width: min(480px, 100%); max-height: calc(100svh - 48px); overflow: auto; box-sizing: border-box; padding: 28px; border: 1px solid #dbe4df; border-radius: 14px; background: #fff; color: #173e2f; font-size: 16px; line-height: 1.6; box-shadow: 0 24px 80px #071e1540; }
 .material-remove-icon { display: inline-flex; padding: 14px; border-radius: 50%; background: #fff0f0; color: #bb3434; }
 .material-remove-dialog h2 { margin: 16px 0 10px; font-size: 24px; }

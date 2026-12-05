@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useOverlayLayer } from '../utils/overlayManager'
 import { ArrowLeft, BookOpen, Check, ChevronRight, ClipboardList, FileText, LoaderCircle, Menu, Pencil, Plus, Video, X } from 'lucide-react'
 import CourseDocuments from './documents/CourseDocuments'
 import SessionAssistant from './ai/SessionAssistant'
 import AyoAvatar from './ai/AyoAvatar'
 import CitationViewer from './ai/CitationViewer'
-import { courseErrorMessage, updateClassroomSession } from '../services/course.service'
+import { courseErrorMessage, rememberStudySession, updateClassroomSession } from '../services/course.service'
 import '../session-workspace.css'
 import { useHistoryState } from '../hooks/useHistoryState'
 import NotificationBell from './notifications/NotificationBell'
@@ -20,6 +21,12 @@ function SidebarSection({ open, children }) {
 }
 
 export default function SessionWorkspace({ course, room, session, onBack, onSaved, canManage = true }) {
+  useEffect(() => {
+    if (canManage) return
+    const controller = new AbortController()
+    rememberStudySession(session.id, controller.signal).catch(() => { /* Reading the lesson remains available if the optional bookmark cannot be saved. */ })
+    return () => controller.abort()
+  }, [session.id, canManage])
   const [title, setTitle] = useState(session.title)
   const [draft, setDraft] = useState(session.title)
   const [renaming, setRenaming] = useState(false)
@@ -61,7 +68,7 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
     Promise.resolve().then(() => refreshVideos(controller.signal))
     return () => controller.abort()
   }, [section, refreshVideos])
-  const [assistant, setAssistant] = useState(false)
+  const [assistant, setAssistant] = useHistoryState(`session.${session.id}.assistant`, false)
   const [assistantActions, setAssistantActions] = useState(null)
   const [citation, setCitation] = useState(null)
   const [exercise, setExercise] = useState(null)
@@ -94,14 +101,14 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
     setExpanded((previous) => ({ ...previous, [name]: opening }))
     if (opening) setSection(name)
   }
-  useEffect(() => {
-    const previous = document.body.style.overflow
-    const appRoot = document.getElementById('root')
-    const previousInert = appRoot?.inert
-    if (appRoot) appRoot.inert = true
-    document.body.style.overflow = 'hidden'
-    return () => { document.body.style.overflow = previous; if (appRoot) appRoot.inert = previousInert }
-  }, [])
+  const workspaceLayer = useRef(null)
+  useOverlayLayer({
+    elementRef: workspaceLayer,
+    lockScroll: true,
+    inertMode: 'target',
+    inertTarget: () => document.getElementById('root'),
+    restoreFocus: false,
+  })
   async function saveTitle(event) {
     event.preventDefault()
     if (lock.current) return
@@ -129,7 +136,7 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
     setExpanded((previous) => ({ ...previous, materials: true }))
     content.current?.scrollTo?.({ top: 0 })
   }
-  return createPortal(<section className="session-workspace" aria-label="Chi tiết buổi học">
+  return createPortal(<section ref={workspaceLayer} className="session-workspace" aria-label="Chi tiết buổi học">
     <header className="session-topbar">
       <div className="session-topbar-title"><button type="button" className="session-icon-button" aria-label="Các buổi học" title="Quay lại các buổi học" onClick={onBack}><ArrowLeft size={21} /></button><button type="button" ref={menuTrigger} className="session-icon-button" aria-expanded={sidebar} aria-controls="session-content-navigation" aria-label="Ẩn hiện nội dung buổi học" title="Ẩn/hiện thanh nội dung" onClick={() => setSidebar(!sidebar)}><Menu size={21} /></button>{renaming ? <form className="session-name-form" onSubmit={saveTitle}><input autoFocus aria-label="Tên buổi học" value={draft} maxLength={255} disabled={pending} onChange={(event) => setDraft(event.target.value)} /><button className="session-icon-button" type="submit" disabled={pending} aria-label="Lưu tên buổi học"><Check size={20} /></button><button type="button" className="session-icon-button" aria-label="Hủy đổi tên" disabled={pending} onClick={() => setRenaming(false)}><X size={20} /></button></form> : <><h1>{title || 'Buổi học chưa đặt tên'}</h1>{canManage && isDraft && <span className="session-draft-tag">Bản nháp</span>}{canManage && <button type="button" className="session-icon-button" aria-label="Đổi tên buổi học" title="Đổi tên buổi học" onClick={() => { setDraft(title); setRenaming(true) }}><Pencil size={18} /></button>}</>}</div>
       <div className="session-topbar-actions"><NotificationBell /><button ref={aiTrigger} className="outline-button" type="button" disabled={testSelected} title={testSelected ? 'Không hỗ trợ AI trong chế độ Kiểm tra' : undefined} aria-expanded={assistant && !testSelected} aria-controls="session-assistant" onClick={() => setAssistant((open) => !open)}><AyoAvatar size={23} />Trợ lý Ayo</button>{canManage && <button type="button" className="solid-button" title="Hoàn tất tạo buổi học" disabled={pending || !isDraft} onClick={createSession}>{pending ? <LoaderCircle className="spin" size={18} /> : <Check size={18} />}{isDraft ? 'Tạo buổi học' : 'Đã tạo buổi học'}</button>}</div>

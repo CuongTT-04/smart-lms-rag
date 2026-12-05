@@ -56,14 +56,15 @@ export default function App() {
   }
 
   useEffect(() => {
-    function changedAccount() {
+    function expired(event) {
+      const notice = event?.detail?.notice || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
       sessionRequestId.current += 1
       clearNavigation(session.user?.id)
       clearAccessToken()
-      setSession({ checking: false, user: null, error: '', notice: 'Tài khoản đã thay đổi ở cửa sổ khác. Vui lòng đăng nhập lại.', noticeVariant: 'warning' })
+      setSession({ checking: false, user: null, error: '', notice, noticeVariant: 'warning' })
     }
-    window.addEventListener('ohayo:session-expired', changedAccount)
-    return () => window.removeEventListener('ohayo:session-expired', changedAccount)
+    window.addEventListener('ohayo:session-expired', expired)
+    return () => window.removeEventListener('ohayo:session-expired', expired)
   }, [session.user?.id])
 
   useEffect(() => {
@@ -83,8 +84,17 @@ export default function App() {
       setSession({ checking: false, user: null, error: '' })
     } catch (error) {
       if (error.status === 401) {
-        try { await currentUser() } catch (sessionError) {
+        try {
+          const active = await currentUser()
+          if (!active) {
+            clearAccessToken()
+            clearNavigation(session.user?.id)
+            setSession({ checking: false, user: null, error: '' })
+            return
+          }
+        } catch (sessionError) {
           if (sessionError.status === 401) {
+            clearAccessToken()
             clearNavigation(session.user?.id)
             setSession({ checking: false, user: null, error: '' })
             return

@@ -58,7 +58,7 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
   const documentCompleted = progress?.sessions?.find((row) => row.session_id === sessionId)?.activities?.some(
     (item) => item.kind === 'PDF' && item.version_id === publishedVersion && item.completed,
   ) || false
-  const unavailablePreview = useCallback((text) => { setClosedPreviewKey(previewKey); setError(text) }, [previewKey])
+  const unavailablePreview = useCallback((text) => { setLoadedPreviewKey(null); setClosedPreviewKey(previewKey); setError(text) }, [previewKey])
   const visibleInspection = !workspace || inspection?.documentId === currentDocument?.document_id ? inspection : null
   const active = documents.filter((d) => ['QUEUED', 'PROCESSING'].includes(d.extraction_status)
     || (d.extraction_status === 'EXTRACTED' && (['NOT_STARTED', 'QUEUED', 'RUNNING'].includes(d.indexing_status) || d.indexing_retry_pending)))
@@ -137,7 +137,7 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
     setPending(true); setError(''); setInspection(null)
     try {
       const rows = await listDocuments(courseId, undefined, sessionId)
-      if (live.current) setDocuments(ordered(rows))
+      if (live.current) { setDocuments(ordered(rows)); setClosedPreviewKey(null) }
     } catch (requestError) {
       if (live.current) {
         setError(message(requestError))
@@ -178,7 +178,7 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
     {error && <p className="error-banner" role="alert">{error}</p>}
     {loading ? <p role="status">Đang tải học liệu…</p> : !canManage && documents.length === 0 && <p>Chưa có học liệu.</p>}
     {workspace && !canManage && !loading && currentDocument && <h2 className="session-student-material-title" title={currentDocument.title}>{currentDocument.title}</h2>}
-    {workspace && !draftId && <div className="session-pdf-preview" aria-label="Bản xem trước tài liệu">{previewAvailable && !previewClosed ? <PdfViewer onReady={pdfReady} key={previewKey} document={currentDocument} preferCurrent={canManage} annotatable showFeedback={!canManage} hideHeader={!canManage} onRename={canManage ? rename : undefined} onClose={() => { setLoadedPreviewKey(null); setClosedPreviewKey(previewKey) }} onUnavailable={unavailablePreview} /> : <div className="session-pdf-empty"><FileText size={44} /><h3>{canManage ? 'Bản xem trước tài liệu' : 'Học liệu chưa sẵn sàng'}</h3><p>{!canManage ? 'Vui lòng tải lại hoặc liên hệ với giáo viên' : currentDocument ? 'Nhấn Xem PDF khi bản xem đã sẵn sàng.' : 'Tải PDF lên để xem tài liệu tại đây.'}</p></div>}</div>}
+    {workspace && !draftId && (!loading && (canManage || currentDocument)) && <div className="session-pdf-preview" aria-label="Bản xem trước tài liệu">{previewAvailable && !previewClosed ? <PdfViewer onReady={pdfReady} key={previewKey} document={currentDocument} preferCurrent={canManage} annotatable showFeedback={!canManage} hideHeader={!canManage} onRename={canManage ? rename : undefined} onClose={() => { setLoadedPreviewKey(null); setClosedPreviewKey(previewKey) }} onUnavailable={unavailablePreview} /> : <div className="session-pdf-empty"><FileText size={44} /><h3>{canManage ? 'Bản xem trước tài liệu' : 'Học liệu chưa sẵn sàng'}</h3><p>{!canManage ? 'Vui lòng tải lại hoặc liên hệ với giáo viên' : currentDocument ? 'Nhấn Xem PDF khi bản xem đã sẵn sàng.' : 'Tải PDF lên để xem tài liệu tại đây.'}</p>{!canManage && previewAvailable && previewClosed && <button type="button" className="outline-button" onClick={() => { setError(''); setClosedPreviewKey(null) }}>Tải lại PDF</button>}</div>}</div>}
     {workspace && !canManage && classroomId && sessionId && !loading && currentDocument && <DocumentCompletionButton
       key={`completion:${previewKey}`} courseId={courseId} classroomId={classroomId} versionId={publishedVersion}
       documentLoaded={previewAvailable && !previewClosed && loadedPreviewKey === previewKey}

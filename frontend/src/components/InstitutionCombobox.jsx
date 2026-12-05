@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Check, ChevronDown, LoaderCircle, School } from 'lucide-react'
 import { listInstitutions } from '../services/institution.service'
+import { markEscapeHandled } from '../utils/overlayManager'
 import './institution-combobox.css'
 
 const OTHER = { id: null, name: 'Chưa có trường trong danh sách', other: true }
@@ -46,7 +47,15 @@ export default function InstitutionCombobox({ value, onChange, error, disabled =
   }
 
   function keyDown(event) {
-    if (event.key === 'Escape') { setOpen(false); return }
+    if (event.key === 'Escape') {
+      if (open) {
+        event.preventDefault()
+        event.stopPropagation()
+        markEscapeHandled(event)
+        setOpen(false)
+      }
+      return
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (!open) { start(); return }

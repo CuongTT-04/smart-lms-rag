@@ -22,7 +22,7 @@ VALIDATION_REASONS = frozenset({'SUMMARY_STRUCTURE', 'SUMMARY_TEXT', 'SUMMARY_EM
     'SUMMARY_UNSUPPORTED_SCRIPT', 'SUMMARY_UNKNOWN_SOURCE', 'SUMMARY_DUPLICATE_SOURCE',
     'SUMMARY_EMPTY_REDUCTION', 'SUMMARY_JSON', 'SUMMARY_INCOMPLETE_SENTENCE',
     'SUMMARY_UNSAFE_CONTENT', 'SUMMARY_TERM_DRIFT', 'SUMMARY_LANGUAGE', 'SUMMARY_METADATA',
-    'SUMMARY_SCOPE_COMMENTARY'})
+    'SUMMARY_SCOPE_COMMENTARY', 'SUMMARY_PROCEDURE_COVERAGE'})
 _IDENTIFIER = r'[A-Z][A-Z0-9]*(?:_[A-Z0-9]+){2,}'
 _METADATA_LABEL = r'(?:mã nhận diện|ma nhan dien|marker|sentinel|source tag)'
 _TERM_STOP_WORDS = frozenset('va la cua trong ngoai mot cac co tai cho voi o bo nhu sau truoc nay do'.split())
@@ -151,9 +151,25 @@ def _model_records(phase, rows):
         return rows
     # Keep original records/provenance intact; exclude explicit control lines only from model input.
     return [{**row, 'text': _learning_text(re.sub(_METADATA_LABEL + r'\s*:\s*' + _IDENTIFIER + r'\.?', '',
-                                  '\n'.join(line for line in row['text'].splitlines()
+                                  '\n'.join(line for line in clean_summary_text(row['text']).splitlines()
                                             if not instruction_override(line)), flags=re.I))}
             for row in rows]
+
+
+def clean_summary_text(text):
+    """Drop extractor comments before splitting, preserving the stored source."""
+    text = re.sub(r'<!--[\s\S]*?(?:-->|\Z)', '', text)
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    end = len(lines)-1
+    if end >= 0 and re.fullmatch(r'\d+\s*/\s*\d+', lines[end]):
+        end -= 1
+    date = r'(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}'
+    def proper_name(line):
+        words = line.split()
+        return 2 <= len(words) <= 8 and all(word[0].isupper() and word.isalpha() for word in words)
+    if end >= 2 and re.fullmatch(date, lines[end], re.I) and all(proper_name(line) for line in lines[end-2:end]):
+        return '\n'.join(lines[:end-2])
+    return text
 
 
 def _technical_phrases(text):
@@ -222,6 +238,10 @@ def _validate_grounded_output(paragraphs, phase, rows):
     except GenerationError:
         invalid_summary('SUMMARY_UNSAFE_CONTENT')
     by_source = _source_texts(phase, _model_records(phase, rows))
+    learning_text = '\n'.join(text for texts in by_source.values() for text in texts)
+    for term in ('PdfPipelineOptions', 'generate_picture_images', 'Image not available'):
+        if any(term in p['text'] for p in paragraphs) and term not in learning_text:
+            invalid_summary('SUMMARY_METADATA')
     original_sources = _source_texts(phase, rows)
     definition = re.compile(r'\b([A-Z][A-Z0-9]{1,11})\s*\(([^()\n]{3,100})\)')
     for paragraph in paragraphs:
@@ -274,6 +294,59 @@ def _validate_grounded_output(paragraphs, phase, rows):
             if prefix not in candidates and any(sum(a == b for a, b in zip(prefix, original)) == 1
                                                 for original in candidates):
                 invalid_summary('SUMMARY_TERM_DRIFT', feedback=list(candidates.values())[:8])
+    for point in procedure_summary_points(phase, rows):
+        candidates = [p['text'] for p in paragraphs if point['source_id'] in p['sources']]
+        if not any(_covers_procedure_point(text, point) for text in candidates):
+            invalid_summary('SUMMARY_PROCEDURE_COVERAGE')
+
+
+def _point_words(text):
+    text = normalized_text(text).replace('thuc hien lai', 'lap')
+    stop = set('la va cua trong ngoai mot cac co tai cho voi o bo nhu sau truoc nay do duoc de khi len lai den theo'.split())
+    return {word for word in re.findall(r'[a-z]+', text) if word not in stop}
+
+
+def procedure_summary_points(phase, rows):
+    """Retain terminal actions of an explicit procedure continued across sources.
+
+    Lexical coverage is a conservative omission check, not an entailment score.
+    These temporary contexts encode block order only; authorization stays in LMS.
+    """
+    if phase != 'map':
+        return []
+    from types import SimpleNamespace
+    from .conversation import (_procedure_sequences, _step_lines, _evidence_lines,
+                               _CONTINUED_TITLE, _procedure_title, _unnumbered_step_lines)
+    by_source = _source_texts(phase, _model_records(phase, rows))
+    contexts = [SimpleNamespace(source_id=source, text='\n'.join(texts)+'\n<!-- source boundary -->', document_id='summary-input',
+                    version_id='summary-input', page_number=int(source[1:])) for source, texts in by_source.items()]
+    points = []
+    chains = [chain for chain in _procedure_sequences(contexts) if len(chain) >= 2]
+    covered = {context.source_id for chain in chains for context in chain}
+    for context in contexts:
+        title = _procedure_title(context.text)
+        if (context.source_id not in covered and _CONTINUED_TITLE.search(title)
+                and re.search(r'quy trình|chu k[ỳì]|chu trình|trình tự|các bước', title, re.I)
+                and _unnumbered_step_lines(context.text, opening=False)
+                and not _unnumbered_step_lines(context.text, opening=True)):
+            chains.append([context])
+    for chain in chains:
+        steps = [(context.source_id, _evidence_lines(context.text)[line-1])
+                 for index, context in enumerate(chain)
+                 for line in _step_lines(context, opening=index == 0 and len(chain) > 1)]
+        for index in range(max(0, len(steps)-2), len(steps)):
+            source, text = steps[index]
+            words = _point_words(text)
+            others = set().union(*(_point_words(t) for i, (_, t) in enumerate(steps) if i != index))
+            points.append(dict(source_id=source, text=text, anchors=sorted(words-others)))
+    return points
+
+
+def _covers_procedure_point(text, point):
+    words, expected = _point_words(text), _point_words(point['text'])
+    anchors = set(point['anchors'])
+    return bool(expected and len(words & expected)/len(expected) >= .5
+                and (not anchors or len(words & anchors)/len(anchors) >= .5))
 
 
 def step(provider, phase, records):
@@ -318,6 +391,12 @@ def step(provider, phase, records):
         if feedback:
             instruction += '\nCác cụm gốc trong repair_feedback cần giữ nguyên nếu sử dụng; có thể trích nguyên cụm trong ngoặc kép, không tự khôi phục dấu hoặc đổi tên gọi.'
         payload = dict(phase=phase, data=_model_records(phase, rows))
+        points = procedure_summary_points(phase, rows)
+        if points:
+            payload['required_points'] = [dict(source_id=p['source_id'], text=p['text']) for p in points]
+            instruction += ('\nBảo toàn các thao tác kết thúc/tiếp nối trong required_points, gồm điều kiện dừng '
+                            'hoặc lặp nếu nguồn có. Dùng đúng source_id cho đoạn chứa thao tác đó; '
+                            'không chỉ kể phần đầu quy trình rồi bỏ các thao tác cuối.')
         terminology = [dict(source_id=source, term=term)
                        for source, texts in _source_texts(phase, payload['data']).items()
                        for text in texts for _, _, term in _technical_phrases(text)][:32]
@@ -373,7 +452,7 @@ def step(provider, phase, records):
         except GenerationError as error:
             if attempt or getattr(error, 'validation_reason', None) not in {
                     'SUMMARY_INCOMPLETE_SENTENCE', 'SUMMARY_UNSAFE_CONTENT', 'SUMMARY_TERM_DRIFT',
-                    'SUMMARY_LANGUAGE', 'SUMMARY_METADATA', 'SUMMARY_SCOPE_COMMENTARY'}:
+                    'SUMMARY_LANGUAGE', 'SUMMARY_METADATA', 'SUMMARY_SCOPE_COMMENTARY', 'SUMMARY_PROCEDURE_COVERAGE'}:
                 raise
             original_error = error
     return dict(protocol=PROTOCOL, phase=phase, consumed=len(chosen), input_tokens=count, paragraphs=paragraphs)

@@ -23,7 +23,9 @@ export async function currentUser(signal) {
 }
 
 export async function logout() {
-  try { await apiRequest('/users/logout/', { method: 'POST' }) } finally { clearAccessToken(); clearApprovalNotices() }
+  await apiRequest('/users/logout/', { method: 'POST' })
+  clearAccessToken()
+  clearApprovalNotices()
 }
 
 function clearApprovalNotices() {

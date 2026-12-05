@@ -6,7 +6,7 @@ from time import perf_counter
 from ..providers.base import GenerationError, ModelOutput, TokenUsage
 from .base import (EvidenceContext, ExerciseContext, GenerationConfig,
                    GenerationResult, GenerationTrace)
-from .citations import INSUFFICIENT_MESSAGE, parse_answer, validate_choice_answer
+from .citations import INSUFFICIENT_MESSAGE, parse_answer, parse_general_answer, validate_choice_answer
 from .context_builder import prepare_prompt
 from .guardrails import check_request_policy, parse_reading_hint
 
@@ -64,12 +64,14 @@ class RAGPipeline:
         config = self.config if config is None else config
         self._check_config(config)
         try:
-            if not isinstance(question, str) or not question.strip() or mode not in ("qa", "hint"):
+            if not isinstance(question, str) or not question.strip() or mode not in ("qa", "hint", "general"):
                 raise ValueError("Invalid question or mode.")
             if isinstance(contexts, (str, bytes)) or not isinstance(contexts, Sequence):
                 raise ValueError("contexts must be a sequence of authorized evidence.")
             evidence = tuple(EvidenceContext.from_value(context) for context in contexts)
             exercise = ExerciseContext.from_value(exercise)
+            if mode == "general" and (evidence or exercise is not None):
+                raise ValueError("General knowledge mode does not accept evidence or exercise context.")
             if mode == "qa" and exercise is not None:
                 raise ValueError("Exercise context is only supported in hint mode.")
             if len({item.source_id for item in evidence}) != len(evidence):
@@ -85,7 +87,7 @@ class RAGPipeline:
             validate_history(history)
             if mode != 'qa' or exercise is not None:
                 raise GenerationError('INVALID_REQUEST', 'Document memory only supports QA.')
-        if not evidence:
+        if not evidence and mode != "general":
             return GenerationResult(
                 "INSUFFICIENT_EVIDENCE", INSUFFICIENT_MESSAGE, (), None,
                 GenerationTrace((), (), None, config.fingerprint(), None, (),
@@ -93,9 +95,11 @@ class RAGPipeline:
                                 dict(protocol='chat_history_v1',turns_used=0,turns_dropped=len(history),history_tokens=0) if history is not None else None),
             )
         memory = None
-        from .conversation import description_evidence_groups
+        from .conversation import description_evidence_groups, extract_procedure_answer
+        literal_procedure = extract_procedure_answer(question, evidence) if mode == 'qa' else None
         selection_only = repair_format and (bool(description_evidence_groups(question, evidence))
-                                            or repair_reason == 'EVIDENCE_QUOTE_MISMATCH')
+                                            or repair_reason == 'EVIDENCE_QUOTE_MISMATCH'
+                                            or literal_procedure is not None)
         if history is None:
             prepared = prepare_prompt(question=question.strip(), mode=mode, contexts=evidence,
                                       exercise=exercise, config=config, provider=self.provider)
@@ -144,7 +148,11 @@ class RAGPipeline:
                 validate_description_coverage(question,output.text,prepared.contexts)
                 validate_multipart_coverage(question,output.text,prepared.contexts)
                 validate_copied_claim_sources(output.text,prepared.contexts)
-        if mode == "hint" and config.prompt_version in ("bounded_guidance", "concise_grounded_qa", "direct_grounded_qa", "routed_grounded_qa", "frozen_baseline", "efficient_grounded"):
+        if mode == "general":
+            status, answer, references, mapping = parse_general_answer(
+                text, reject_cjk_output=config.reject_cjk_output,
+            )
+        elif mode == "hint" and config.prompt_version in ("bounded_guidance", "concise_grounded_qa", "direct_grounded_qa", "routed_grounded_qa", "frozen_baseline", "efficient_grounded"):
             status, answer, references, mapping = parse_reading_hint(text, prepared.contexts)
         else:
             status, answer, references, mapping = parse_answer(
@@ -162,6 +170,7 @@ class RAGPipeline:
                             prepared.dropped_source_ids, prepared.prompt_sha256,
                             config.fingerprint(), prepared.input_tokens, mapping,
                             perf_counter() - started, mode == "hint",
+                            "general_knowledge" if mode == "general" else
                             "authored_reading_guide" if mode == "hint" and status == "ANSWERED"
                             and config.prompt_version in ("bounded_guidance", "concise_grounded_qa", "direct_grounded_qa", "routed_grounded_qa", "frozen_baseline", "efficient_grounded") else
                             "insufficient_evidence_notice" if status == "INSUFFICIENT_EVIDENCE" else

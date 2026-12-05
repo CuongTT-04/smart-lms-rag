@@ -42,7 +42,6 @@ urlpatterns = [
     path("api/learning/", include("apps.learning.api.urls")),
     path("api/assessments/", include("apps.assessments.api.urls")),
     path("api/ai/", include("apps.ai.api.urls")),
-    path("api/payments/", include("apps.payments.api.urls")),
     path("api/operations/", include("apps.operations.api.urls")),
 ]
 

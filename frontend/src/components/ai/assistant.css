@@ -5,12 +5,21 @@
 .ai-chat-followups button svg { flex: 0 0 15px; margin-top: 2px; }
 .ai-chat-followups button:disabled { opacity: .55; cursor: not-allowed; }
 .ai-chat-followups button:not(:disabled):hover { background: #eaf4ed; }
-.ai-document-summary { flex: 0 1 auto; min-height: 0; max-height: 65%; overflow: auto; border-bottom: 1px solid #bed5c7; padding-bottom: 12px; }
-.ai-document-summary header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ai-document-summary form { display: flex; align-items: end; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-.ai-document-summary label { display: grid; gap: 4px; flex: 1 1 100px; min-width: 0; font-size: 12px; }
-.ai-document-summary input { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px; }
-.ai-document-summary form button { padding: 7px 10px; border-radius: 6px; }
+.ai-summary-mode { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; gap: 12px; }
+.ai-summary-intro { color: #285743; padding: 8px 0; }
+.ai-summary-intro strong { font-size: 14px; }
+.ai-summary-intro p { color: #71877b; font-size: 12px; line-height: 1.7; margin: 8px 0; }
+.ai-chat-compose.ai-summary-compose { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; align-items: start; padding: 10px 9px 10px 12px; }
+.ai-summary-compose .ai-summary-field { display: grid; gap: 6px; min-width: 0; font-size: 12px; color: #285743; }
+.ai-summary-compose label { margin: 0; font: inherit; }
+.ai-summary-compose input { width: 100%; min-width: 0; box-sizing: border-box; margin: 0; padding: 7px 8px; height: 36px; border: 1px solid #cbded1; border-radius: 7px; background: #f8fbf9; color: #193f32; font: inherit; font-size: 14px; }
+.ai-summary-compose input[aria-invalid="true"] { border-color: #b94d3f; }
+.ai-summary-compose .ai-chat-send { margin-top: 24px; }
+.ai-summary-field-error { color: #a13d32; font-size: 11px; line-height: 1.5; }
+.ai-summary-help { margin: -4px 0 0; color: #71877b; font-size: 11px; line-height: 1.6; text-align: center; }
+.ai-summary-spinner { animation: ai-summary-spin 1s linear infinite; }
+@keyframes ai-summary-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ai-summary-spinner { animation: none; } }
 .ai-summary-result > p { font-size: 12px; overflow-wrap: anywhere; }
 .ayo-avatar { display: block; object-fit: contain; flex-shrink: 0; }
 .ai-chat-toolbar { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
@@ -101,3 +110,12 @@
 .ai-citation-dialog { width: min(1200px, 100%); max-height: 94dvh; overflow: auto; background: #f5f9f6; border-radius: 14px; padding: 20px; }
 .ai-citation-dialog > header { display: flex; justify-content: space-between; gap: 15px; align-items: start; }
 .ai-citation-dialog h2 { font-size: 18px; overflow-wrap: anywhere; }
+.ai-chat-selectors { display: flex; justify-content: space-between; gap: 16px; flex-shrink: 0; align-items: center; }
+.ai-source-select { min-width: 0; }
+.ai-source-select .custom-select-trigger { width: auto; gap: 8px; min-height: 38px; padding: 7px 12px; border-color: #cbded1; border-radius: 10px; background: #f5f9f6; font-size: 13px; font-weight: 500; transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease; }
+.ai-source-select .custom-select-trigger > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ai-source-select .custom-select-trigger:hover:not(:disabled) { background: #eaf3ed; border-color: #91b39e; transform: translateY(-1px); }
+.ai-source-select .custom-select-trigger:active:not(:disabled) { transform: scale(.99); }
+@media (prefers-reduced-motion: reduce) { .ai-source-select .custom-select-trigger { transition: none; } .ai-source-select .custom-select-trigger:hover:not(:disabled), .ai-source-select .custom-select-trigger:active:not(:disabled) { transform: none; } }
+.ai-knowledge-badge { display: inline-flex; align-items: center; gap: 6px; width: fit-content; margin: 0 0 2px; padding: 4px 9px; border: 1px solid #d9c89e; border-radius: 999px; background: #fcf7ea; color: #6e5114; font-size: 11px; font-weight: 600; line-height: 1.4; }
+.ai-knowledge-badge svg { flex-shrink: 0; }

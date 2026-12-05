@@ -19,6 +19,14 @@ beforeEach(() => {
   assessmentWrite.mockImplementation(async (path) => path.endsWith('start/') ? draft() : path.endsWith('submit/') ? {...draft(),status:'SUBMITTED',score:10} : {recorded:true})
   saveAssessmentDraft.mockImplementation(async (_, values) => ({...draft(),answers:values.answers || {},revision:values.revision+1}))
 })
+it('opens the submitted attempt requested by the dashboard without starting another attempt', () => {
+  window.history.replaceState({ ohayoNavigation: { owner: 'standalone', values: { 'assessment.a1.attempt': 'at1' } } }, '', '/')
+  render(<AssessmentRunner path="/assessments/a1/" info={{ ...info, attempts: [{ ...draft(), status: 'SUBMITTED', score: 8, feedback: 'Đã công bố' }] }} />)
+  expect(screen.getByText('Điểm: 8/10')).toBeVisible()
+  expect(screen.getByText('Đã công bố')).toBeVisible()
+  expect(assessmentWrite).not.toHaveBeenCalled()
+  expect(HTMLElement.prototype.requestFullscreen).not.toHaveBeenCalled()
+})
 it.each(['QUIZ','TEXT'])('exits fullscreen only after confirmed successful TEST submission (%s), without a violation', async (kind) => {
   render(<AssessmentRunner path="/assessments/a1/" info={{...info,mode:'TEST',kind}} />)
   await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))

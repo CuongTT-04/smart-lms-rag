@@ -25,7 +25,7 @@ export async function openNotificationTarget(target, user, signal) {
         values['student.view'] = 'join'; values['student.course'] = null
         values['student.classroom'] = { course_id: course.id, classroom_id: target.classroom_id, classroom_name: target.classroom_name || '' }
       }
-      values[`classroom.${target.classroom_id}.tab`] = target.session_id ? 'sessions' : 'news'
+      values[`classroom.${target.classroom_id}.tab`] = target.session_id ? 'sessions' : target.classroom_tab || 'news'
       values[`classroom.${target.classroom_id}.session`] = target.session_id || null
       values[`classroom.${target.classroom_id}.focus`] = target.announcement_id ? target : null
     } else {
@@ -34,6 +34,7 @@ export async function openNotificationTarget(target, user, signal) {
     }
     if (target.session_id) {
       const prefix = `session.${target.session_id}`
+      values[`${prefix}.assistant`] = target.assistant === true
       values[`${prefix}.section`] = target.video_id ? 'videos' : target.assessment_id ? 'assignments' : 'materials'
       if (target.video_id) values[`${prefix}.video`] = target.video_id
       if (target.assessment_id) values[`${prefix}.assessment`] = target.assessment_id

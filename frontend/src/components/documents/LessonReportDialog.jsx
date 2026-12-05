@@ -1,31 +1,23 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Flag } from 'lucide-react'
+import { useOverlayLayer } from '../../utils/overlayManager'
 
 export default function LessonReportDialog({ onCancel, onSubmit }) {
   const heading = useId()
-  const dialog = useRef(null), layer = useRef(null), cancel = useRef(onCancel), lock = useRef(false)
+  const dialog = useRef(null), layer = useRef(null), lock = useRef(false)
   const [reason, setReason] = useState(''), [opinion, setOpinion] = useState('')
   const [pending, setPending] = useState(false), [error, setError] = useState('')
-  useEffect(() => { cancel.current = onCancel }, [onCancel])
-  useEffect(() => {
-    const previous = document.activeElement, overflow = document.body.style.overflow
-    const siblings = [...document.body.children].filter((node) => node !== layer.current)
-    const inert = siblings.map((node) => node.inert)
-    siblings.forEach((node) => { node.inert = true })
-    document.body.style.overflow = 'hidden'
-    dialog.current.querySelector('input').focus()
-    function keydown(event) {
-      if (event.key === 'Escape') { event.preventDefault(); if (!lock.current) cancel.current(); return }
-      if (event.key !== 'Tab') return
-      const nodes = [...dialog.current.querySelectorAll('input, textarea, button')].filter((node) => !node.disabled)
-      if (!nodes.length) { event.preventDefault(); return }
-      if (event.shiftKey && document.activeElement === nodes[0]) { event.preventDefault(); nodes.at(-1).focus() }
-      else if (!event.shiftKey && document.activeElement === nodes.at(-1)) { event.preventDefault(); nodes[0].focus() }
-    }
-    document.addEventListener('keydown', keydown)
-    return () => { document.removeEventListener('keydown', keydown); siblings.forEach((node, i) => { node.inert = inert[i] }); document.body.style.overflow = overflow; if (previous?.isConnected) previous.focus() }
-  }, [])
+  useOverlayLayer({
+    elementRef: layer,
+    trapRef: dialog,
+    lockScroll: true,
+    inertMode: 'siblings',
+    onEscape: onCancel,
+    canEscape: () => !lock.current,
+    focusSelector: 'input:not(:disabled), textarea:not(:disabled), button:not(:disabled)',
+    initialFocusSelector: 'input',
+  })
   async function send(event) {
     event.preventDefault()
     if (lock.current || !reason.trim()) return

@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import HttpResponse
 from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.utils.decorators import method_decorator
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
@@ -258,6 +259,7 @@ class DocumentPolicyView(DocumentAPIView):
         return Response(material_payload(document))
 
 
+@method_decorator(transaction.non_atomic_requests, name="dispatch")
 class DocumentViewView(DocumentAPIView):
     download=False
 
@@ -265,68 +267,66 @@ class DocumentViewView(DocumentAPIView):
                    parameters=[OpenApiParameter('expected_version_id', OpenApiTypes.UUID, description='Phiên bản nguồn trích dẫn cần khớp; trả 409 nếu bản được phép xem đã thay đổi.')],
                    summary='Xem tài liệu PDF', description='Trả PDF để xem theo quyền truy cập: watermark email của người xem khi bảo vệ, bản sạch khi cho phép tải. Học viên chỉ xem bản đang công bố.')
     def get(self,request,document_id):
-        # Read under the same document lock used by policy/publication/removal.
-        with transaction.atomic():
-            # Load the nullable version separately: PostgreSQL cannot lock a LEFT JOIN's nullable side.
-            document=KnowledgeDocument.objects.select_for_update().select_related("course").get(pk=document_id,removed_at__isnull=True)
-            request.user.refresh_from_db();require_access(request.user,document.course)
-            if document.session_id:require_session_access(request.user,document.session,document.course)
-            manager=is_manager(request.user,document.course)
-            if not manager and not document.is_published:raise DocumentError("NOT_FOUND","Resource unavailable.",404)
-            version=document.published_version
-            if manager and (self.download or request.query_params.get("version_id")):
-                version=self.version(request,document)
-            if version is None and manager:version=self.version(request,document)
-            expected=request.query_params.get('expected_version_id')
-            if expected:
-                try: expected=str(uuid.UUID(expected))
-                except (ValueError,TypeError,AttributeError) as exc:
-                    raise DocumentError('INVALID_REQUEST','Mã phiên bản không hợp lệ.',400) from exc
-                if not version or str(version.pk)!=expected:
-                    raise DocumentError('SCOPE_CHANGED','Phiên bản nguồn trích dẫn đã thay đổi.',409)
-            if not version or version.removed_at:raise DocumentError("VIEW_NOT_READY","No view version available.",409)
-            if self.download and not manager and document.material_policy!="PUBLIC_DOWNLOAD":raise DocumentError("DOWNLOAD_DISABLED","Clean download is disabled.",403)
-            protected=not self.download and document.material_policy=="PROTECTED"
-            if not (self.download and manager) and (version.status not in {"EXTRACTED","READY"} or (protected and version.watermark_status!="READY")):
-                raise DocumentError("VIEW_NOT_READY","View is not ready.",409)
-            key=version.watermarked_view_key if protected else version.original_storage_key
-            checksum=version.watermarked_sha256 if protected else version.checksum_sha256
-            if not key:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503)
-            try:content=private_path(key).read_bytes()
+        # Never hold row locks across disk I/O or PDF watermarking; revalidate live DB state before returning bytes.
+        document=KnowledgeDocument.objects.select_related("course","session__classroom").get(pk=document_id,removed_at__isnull=True)
+        request.user.refresh_from_db();require_access(request.user,document.course)
+        if document.session_id:require_session_access(request.user,document.session,document.course)
+        manager=is_manager(request.user,document.course)
+        if not manager and not document.is_published:raise DocumentError("NOT_FOUND","Resource unavailable.",404)
+        version=document.published_version
+        if manager and (self.download or request.query_params.get("version_id")):
+            version=self.version(request,document)
+        if version is None and manager:version=self.version(request,document)
+        expected=request.query_params.get('expected_version_id')
+        if expected:
+            try: expected=str(uuid.UUID(expected))
+            except (ValueError,TypeError,AttributeError) as exc:
+                raise DocumentError('INVALID_REQUEST','Mã phiên bản không hợp lệ.',400) from exc
+            if not version or str(version.pk)!=expected:
+                raise DocumentError('SCOPE_CHANGED','Phiên bản nguồn trích dẫn đã thay đổi.',409)
+        if not version or version.removed_at:raise DocumentError("VIEW_NOT_READY","No view version available.",409)
+        if self.download and not manager and document.material_policy!="PUBLIC_DOWNLOAD":raise DocumentError("DOWNLOAD_DISABLED","Clean download is disabled.",403)
+        protected=not self.download and document.material_policy=="PROTECTED"
+        if not (self.download and manager) and (version.status not in {"EXTRACTED","READY"} or (protected and version.watermark_status!="READY")):
+            raise DocumentError("VIEW_NOT_READY","View is not ready.",409)
+        key=version.watermarked_view_key if protected else version.original_storage_key
+        checksum=version.watermarked_sha256 if protected else version.checksum_sha256
+        if not key:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503)
+        try:content=private_path(key).read_bytes()
+        except OSError as exc:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503) from exc
+        if hashlib.sha256(content).hexdigest()!=checksum:raise DocumentError("VIEW_UNAVAILABLE","View checksum mismatch.",503)
+        if protected:
+            # Build from the verified clean source, never layer a viewer identity over a shared watermark.
+            try:source=private_path(version.original_storage_key).read_bytes()
             except OSError as exc:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503) from exc
-            if hashlib.sha256(content).hexdigest()!=checksum:raise DocumentError("VIEW_UNAVAILABLE","View checksum mismatch.",503)
-            if protected:
-                # Build from the verified clean source, never layer a viewer identity over a shared watermark.
-                try:source=private_path(version.original_storage_key).read_bytes()
-                except OSError as exc:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503) from exc
-                if hashlib.sha256(source).hexdigest()!=version.checksum_sha256:
-                    raise DocumentError("VIEW_UNAVAILABLE","Source checksum mismatch.",503)
-                identity=request.user.email.strip() or request.user.username
-                try:content=watermarked_pdf_bytes(io.BytesIO(source),document.pk,version.version_number,identity)
-                except Exception as exc:raise DocumentError("VIEW_UNAVAILABLE","Personalized view unavailable.",503) from exc
-            # Reload relations: cached session/course/version/policy objects may predate a revocation during file I/O.
-            request.user.refresh_from_db()
-            document = self.document(request, document.pk)
-            version.refresh_from_db()
-            final_manager = is_manager(request.user, document.course)
-            if version.removed_at:
-                raise DocumentError("NOT_FOUND", "Resource unavailable.", 404)
-            if not final_manager and document.published_version_id != version.pk:
-                raise DocumentError("SCOPE_CHANGED", "Phiên bản nguồn trích dẫn đã thay đổi.", 409)
-            if expected and str(version.pk) != expected:
-                raise DocumentError("SCOPE_CHANGED", "Phiên bản nguồn trích dẫn đã thay đổi.", 409)
-            if self.download and not final_manager and document.material_policy != "PUBLIC_DOWNLOAD":
-                raise DocumentError("DOWNLOAD_DISABLED", "Clean download is disabled.", 403)
-            if not self.download and not protected and not final_manager and document.material_policy == "PROTECTED":
-                raise DocumentError("SCOPE_CHANGED", "Chính sách bảo vệ học liệu đã thay đổi.", 409)
-            response=HttpResponse(content,content_type="application/pdf")
-            from django.utils.http import content_disposition_header
-            response["Content-Disposition"]=content_disposition_header(self.download,version.file_name)
-            response["Cache-Control"]="private, no-store"
-            response["X-Content-Type-Options"]="nosniff"
-            response["X-Document-Version"]=str(version.pk)
-            response["X-Policy-Revision"]=str(document.policy_revision)
-            return response
+            if hashlib.sha256(source).hexdigest()!=version.checksum_sha256:
+                raise DocumentError("VIEW_UNAVAILABLE","Source checksum mismatch.",503)
+            identity=request.user.email.strip() or request.user.username
+            try:content=watermarked_pdf_bytes(io.BytesIO(source),document.pk,version.version_number,identity)
+            except Exception as exc:raise DocumentError("VIEW_UNAVAILABLE","Personalized view unavailable.",503) from exc
+        # Reload relations: cached session/course/version/policy objects may predate a revocation during file I/O.
+        request.user.refresh_from_db()
+        document = self.document(request, document.pk)
+        version.refresh_from_db()
+        final_manager = is_manager(request.user, document.course)
+        if version.removed_at:
+            raise DocumentError("NOT_FOUND", "Resource unavailable.", 404)
+        if not final_manager and document.published_version_id != version.pk:
+            raise DocumentError("SCOPE_CHANGED", "Phiên bản nguồn trích dẫn đã thay đổi.", 409)
+        if expected and str(version.pk) != expected:
+            raise DocumentError("SCOPE_CHANGED", "Phiên bản nguồn trích dẫn đã thay đổi.", 409)
+        if self.download and not final_manager and document.material_policy != "PUBLIC_DOWNLOAD":
+            raise DocumentError("DOWNLOAD_DISABLED", "Clean download is disabled.", 403)
+        if not self.download and not protected and not final_manager and document.material_policy == "PROTECTED":
+            raise DocumentError("SCOPE_CHANGED", "Chính sách bảo vệ học liệu đã thay đổi.", 409)
+        response=HttpResponse(content,content_type="application/pdf")
+        from django.utils.http import content_disposition_header
+        response["Content-Disposition"]=content_disposition_header(self.download,version.file_name)
+        response["Cache-Control"]="private, no-store"
+        response["X-Content-Type-Options"]="nosniff"
+        response["X-Document-Version"]=str(version.pk)
+        response["X-Policy-Revision"]=str(document.policy_revision)
+        return response
 
 
 @extend_schema_view(get=extend_schema(summary='Tải PDF bản sạch', description='Giáo viên phụ trách luôn tải được bản gốc, kể cả đang xử lý. Học viên chỉ tải bản đang công bố khi chính sách là PUBLIC_DOWNLOAD.'))

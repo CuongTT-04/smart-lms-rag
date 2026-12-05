@@ -41,7 +41,9 @@ class VersionedJWTAuthentication(JWTAuthentication):
 
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
-        return validate_token_auth_version(user, validated_token)
+        user = validate_token_auth_version(user, validated_token)
+        user._auth_snapshot = (user.auth_version, user.password)
+        return user
 
 
 class VersionedJWTAuthenticationScheme(OpenApiAuthenticationExtension):

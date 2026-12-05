@@ -1,11 +1,12 @@
 from rest_framework import serializers
 
-CHAT_MODE_CHOICES=(('qa','Hỏi đáp'),('hint','Gợi ý'),('summary','Tóm tắt nội dung'))
+CHAT_MODE_CHOICES=(('qa','Hỏi đáp'),('hint','Gợi ý'),('summary','Tóm tắt nội dung'),('general','Kiến thức tổng quát'))
 
 
 class ChatRequest(serializers.Serializer):
     question = serializers.CharField(max_length=8000, trim_whitespace=True)
     mode = serializers.ChoiceField(choices=CHAT_MODE_CHOICES, default='qa')
+    model_profile = serializers.ChoiceField(choices=('base_rag','tuned_rag'), required=False)
     course_id = serializers.UUIDField()
     classroom_id = serializers.UUIDField(required=False, allow_null=True)
     session_id = serializers.UUIDField(required=False, allow_null=True)
@@ -44,6 +45,8 @@ class ChatRequest(serializers.Serializer):
             raise serializers.ValidationError('Câu hỏi phải thuộc một bài tập.')
         if data.get('document_ids') is not None:
             data['document_ids'] = sorted({str(value) for value in data['document_ids']})
+        if data['mode'] == 'general' and data.get('document_ids'):
+            raise serializers.ValidationError('Chế độ kiến thức tổng quát không gắn với học liệu khóa học.')
         if data['mode'] == 'summary':
             if len(data.get('document_ids') or []) != 1:
                 raise serializers.ValidationError('Tóm tắt cần chọn đúng một học liệu.')
@@ -90,6 +93,9 @@ class ChatResponse(serializers.Serializer):
     request_id = serializers.UUIDField()
     status = serializers.ChoiceField(choices=('ANSWERED', 'INSUFFICIENT_EVIDENCE'))
     mode = serializers.ChoiceField(choices=CHAT_MODE_CHOICES)
+    model_profile = serializers.ChoiceField(choices=('base_rag','tuned_rag'), required=False)
+    knowledge_source = serializers.ChoiceField(choices=('course_materials', 'general'), required=False,
+        help_text='Nguồn tri thức của câu trả lời: course_materials (theo học liệu) hoặc general (kiến thức tổng quát, không trích dẫn học liệu).')
     answer = serializers.CharField()
     citations = CitationResponse(many=True)
     timing = serializers.DictField(child=serializers.FloatField(min_value=0))
@@ -145,6 +151,7 @@ class ConversationTurnResponse(serializers.Serializer):
     id = serializers.UUIDField()
     position = serializers.IntegerField(min_value=1)
     question = serializers.CharField()
+    model_profile = serializers.CharField(required=False)
     status = serializers.ChoiceField(choices=['PENDING', 'COMPLETED', 'FAILED'])
     result = ChatResponse(allow_null=True)
     error = serializers.DictField(allow_null=True)

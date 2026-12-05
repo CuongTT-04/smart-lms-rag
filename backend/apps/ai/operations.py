@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import Count, Sum, Avg
 from django.utils import timezone
 from apps.documents.exceptions import DocumentError
-from .models import GenerationGate, GenerationEvent
+from .models import GenerationGate, GenerationEvent, AIUsagePolicy
 from .runtime import setting
 from .rag.errors import VALIDATION_ERROR_CODES
 
@@ -25,10 +25,11 @@ SAFE_CODES = frozenset({'AI_QUOTA_EXCEEDED', 'AI_QUEUE_FULL', 'AI_QUEUE_TIMEOUT'
 
 def limits():
     values = {}
-    for key, default, low, high in [('hourly_student', 20, 1, 10000), ('concurrent', 1, 1, 2),
+    policy = AIUsagePolicy.objects.filter(pk=1).values('hourly_student','hourly_teacher').first() or {}
+    for key, default, low, high in [('hourly_student', 20, 1, 10000), ('hourly_teacher', 60, 1, 10000), ('concurrent', 1, 1, 2),
                                   ('waiting', 5, 0, 100), ('queue_seconds', 10, 1, 10)]:
         try:
-            value = int(setting('AI_' + key.upper(), default))
+            value = int(policy[key] if key in policy else setting('AI_' + key.upper(), default))
             if not low <= value <= high:
                 raise ValueError(key)
             values[key] = value
@@ -49,18 +50,19 @@ def _expire(now):
 
 
 def admit(user, mode):
-    if mode not in ('qa', 'hint', 'summary'):
+    if mode not in ('qa', 'hint', 'summary', 'general'):
         raise ValueError('Unknown generation mode')
-    policy = limits()
     error = None
     with transaction.atomic():
         _lock()
+        policy = limits()
         now = timezone.now()
         _expire(now)
         hourly = GenerationEvent.objects.filter(user=user, created_at__gt=now-timedelta(hours=1)).exclude(status='REJECTED').count()
         running = GenerationEvent.objects.filter(status='RUNNING').count()
         waiting = GenerationEvent.objects.filter(status='QUEUED').count()
-        if user.role == 'STUDENT' and hourly >= policy['hourly_student']:
+        quota_key = {'STUDENT':'hourly_student','TEACHER':'hourly_teacher'}.get(user.role)
+        if quota_key and hourly >= policy[quota_key]:
             error = ('AI_QUOTA_EXCEEDED', 'Bạn đã hết hạn mức AI trong một giờ. Vui lòng thử lại sau.', 429)
         elif (running >= policy['concurrent'] or waiting > 0) and waiting >= policy['waiting']:
             error = ('AI_QUEUE_FULL', 'Hàng đợi AI đã đầy. Vui lòng thử lại sau.', 429)
@@ -151,6 +153,9 @@ def gateway_health():
         if len(raw) > 65536:
             raise ValueError('Oversized health')
         value = json.loads(raw)
+        if 'completion_v1' in value.get('capabilities',[]):
+            from .completion_gateway import compute_config
+            expected = compute_config(expected)
         if value.get('config') != expected:
             return dict(status='UNAVAILABLE', code='GENERATION_CONFIG_MISMATCH')
         replicas, active = value.get('replicas'), value.get('in_flight')

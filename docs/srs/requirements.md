@@ -12,7 +12,7 @@ Hệ thống được xây dựng để giáo viên tổ chức khóa học và 
 
 Trong phần việc này, em chuyển kết quả [phân tích actors và use cases](actors-usecases.md) thành các yêu cầu có thể thiết kế, triển khai và kiểm thử. Yêu cầu chức năng mô tả những hành vi hệ thống cần thực hiện. Yêu cầu phi chức năng xác định chất lượng, điều kiện vận hành và các giới hạn cần kiểm soát khi thực hiện những hành vi đó.
 
-Phạm vi bao gồm nghiệp vụ LMS, xử lý học liệu và trợ lý theo khóa học. Các yêu cầu đối với corpus, huấn luyện QLoRA và benchmark được tách thành nhóm nghiên cứu. Thanh toán, doanh thu, video tương tác và nguồn kiến thức tổng quát được triển khai sau MVP nhưng thuộc phạm vi sản phẩm cuối. Chức năng được chọn và giới hạn triển khai đã được cụ thể hóa trong [phạm vi MVP](mvp-scope.md) và [SRS phiên bản 1.2](../SRS.md); tài liệu này đặc tả toàn bộ danh mục yêu cầu của sản phẩm cuối để truy vết.
+Phạm vi bao gồm nghiệp vụ LMS, xử lý học liệu và trợ lý theo khóa học. Các yêu cầu đối với corpus, huấn luyện QLoRA và benchmark được tách thành nhóm nghiên cứu. Video tương tác và nguồn kiến thức tổng quát được triển khai sau MVP nhưng thuộc phạm vi sản phẩm cuối. Chức năng được chọn và giới hạn triển khai đã được cụ thể hóa trong [phạm vi MVP](mvp-scope.md) và [SRS phiên bản 1.3](../SRS.md); tài liệu này đặc tả toàn bộ danh mục yêu cầu của sản phẩm cuối để truy vết.
 
 ## 2. Quy ước và điều kiện áp dụng
 
@@ -61,9 +61,9 @@ Các yêu cầu phân quyền, bảo toàn dữ liệu và xử lý trạng thá
 
 | Mã | Yêu cầu | Tiêu chí chấp nhận | Use case | Ưu tiên |
 |---|---|---|---|---|
-| FR-06 | Giáo viên phải có thể tạo và chỉnh sửa thông tin khóa học do mình quản lý. | Giáo viên tạo/sửa khóa học phụ trách với tên, mô tả, trạng thái, loại công khai/riêng tư và miễn phí/có phí; khóa có phí lưu giá hợp lệ phía server. Không được sửa bằng cách thay ID lớp của người khác. | UC-04 | P0 |
+| FR-06 | Giáo viên phải có thể tạo và chỉnh sửa thông tin khóa học do mình quản lý. | Giáo viên tạo/sửa khóa học phụ trách với tên, mô tả, trạng thái, loại công khai/riêng tư. Không được sửa bằng cách thay ID lớp của người khác. | UC-04 | P0 |
 | FR-07 | Hệ thống phải cung cấp danh sách và chức năng tìm thông tin giới thiệu của khóa học công khai. | Tìm theo tên/từ khóa, xem giới thiệu và điều kiện tham gia các khóa đang mở, được công khai. Không công bố nội dung học liệu, đáp án hoặc lớp riêng tư qua kết quả tìm kiếm. | UC-05 | P1 |
-| FR-08 | Hệ thống phải cấp quyền học khi đáp ứng điều kiện tham gia của khóa học. | MVP dùng giáo viên cấp quyền. Bản cuối hỗ trợ lớp công khai miễn phí tự tham gia, lớp riêng tư xác thực mã/mật khẩu và khóa có phí yêu cầu giao dịch thành công được xác thực. Cấp quyền lặp không tạo bản ghi trùng; các điều kiện riêng tư và có phí phải cùng thỏa mãn khi áp dụng. | UC-06 | P0 |
+| FR-08 | Hệ thống phải cấp quyền học khi đáp ứng điều kiện tham gia của khóa học. | MVP dùng giáo viên cấp quyền. Bản cuối hỗ trợ lớp công khai miễn phí tự tham gia, lớp riêng tư xác thực mã/mật khẩu. Cấp quyền lặp không tạo bản ghi trùng. | UC-06 | P0 |
 | FR-09 | Giáo viên phải có thể xem và quản lý thành viên trong khóa học phụ trách. | Cấp/thu hồi quyền theo cơ chế tham gia đã chọn; thay đổi có hiệu lực với truy cập tiếp theo và không tự xóa điểm/lượt nộp đã có. | UC-07 | P1 |
 | FR-10 | Giáo viên phải có thể tạo, chỉnh sửa, sắp xếp và liên kết học liệu với bài học. | Giáo viên tạo/sửa bài học văn bản, sắp xếp và liên kết tài liệu/bài đánh giá trong cùng khóa học. Học viên chỉ thấy bài đã công bố; liên kết ngoài quyền bị từ chối. | UC-08 | P1 |
 | FR-11 | Hệ thống phải ghi và hiển thị tiến độ học của từng học viên. | Lưu đánh dấu hoàn thành bài theo học viên/bài học; hiển thị tiến độ trên nội dung đã công bố. Với video tương tác, lưu riêng các mốc đã trả lời và tiến độ xem; tải lại/tua/gửi sự kiện lặp không nhân đôi tiến độ hoặc tự chứng minh đã học xong. | UC-09 | P1 |
@@ -110,7 +110,7 @@ Kiểm tra tham chiếu nguồn tồn tại trong FR-21 là kiểm tra cấu tr�
 | Mã | Yêu cầu | Tiêu chí chấp nhận | Use case | Ưu tiên |
 |---|---|---|---|---|
 | FR-32 | Giáo viên phải có thể xem thống kê tiến độ và kết quả trong khóa học phụ trách. | Có phạm vi và thời điểm tính; số liệu khớp dữ liệu học/lượt nộp/điểm; học viên chưa có điểm được phân biệt với điểm 0. | UC-23 | P1 |
-| FR-33 | Quản trị viên phải có thể xem thống kê sử dụng nền tảng ở mức tổng hợp. | Dashboard hiển thị người dùng, khóa học, hoạt động và giao dịch/doanh thu theo định nghĩa thống nhất. Có phạm vi/thời điểm tính, phân biệt chờ/thất bại/hoàn tiền; quyền tổng hợp không tự cho đọc nội dung riêng. | UC-24, UC-X02 | P1 |
+| FR-33 | Quản trị viên phải có thể xem thống kê sử dụng nền tảng ở mức tổng hợp. | Dashboard hiển thị người dùng, khóa học, hoạt động theo định nghĩa thống nhất. Có phạm vi và thời điểm tính; quyền tổng hợp không tự cho đọc nội dung riêng. | UC-24 | P1 |
 | FR-34 | Người được cấp quyền vận hành phải có thể theo dõi tình trạng xử lý tài liệu và dịch vụ AI. | Người có quyền vận hành xem trạng thái, loại lỗi và thời gian xử lý AI/ingestion; người dùng có thông báo tương ứng. AI ngắt không báo sẵn sàng; không yêu cầu dashboard tổng hợp toàn nền tảng. | UC-11, UC-25 | P1 |
 | FR-35 | Hệ thống phải hỗ trợ cấu hình và thực thi hạn mức sử dụng AI. | Thực thi quota 20 yêu cầu AI/giờ/học viên, một lượt sinh đồng thời, tối đa 5 tác vụ chờ và timeout theo loại tác vụ. Vượt quota/hàng đợi không gọi model tiếp; không ảnh hưởng quyền đọc bài. | UC-25 | P1 |
 | FR-36 | Hệ thống phải ghi dấu vết các thay đổi quản trị và nghiệp vụ có ảnh hưởng tới quyền hoặc kết quả học tập. | Ghi người thao tác, đối tượng, thời điểm và loại thay đổi cho cấp/thu hồi quyền, gỡ tài liệu, chỉnh chính sách và sửa điểm; chỉ người có quyền đọc được dấu vết. | UC-03, UC-07, UC-10, UC-17, UC-21, UC-25 | P1 |
@@ -130,8 +130,6 @@ Các yêu cầu này được thực hiện qua công cụ hoặc notebook nghi�
 
 | Mã | Yêu cầu | Tiêu chí chấp nhận khi triển khai | Use case | Ưu tiên |
 |---|---|---|---|---|
-| FR-X01 | Hệ thống phải hỗ trợ thanh toán để tham gia khóa học có phí. | Server tạo đơn với giá/điều kiện khóa học đã kiểm tra; xác thực thông báo hoặc đối soát với cổng thanh toán. Chỉ cấp quyền khi giao dịch thành công và đủ điều kiện lớp; callback/gửi lại không cấp quyền hoặc ghi doanh thu nhiều lần. Chờ/thất bại/hủy/hết hạn không cấp quyền; demo kiểm chứng trong sandbox. | UC-X01 | P1 |
-| FR-X02 | Hệ thống phải cung cấp lịch sử giao dịch và thống kê doanh thu theo vai trò. | Học viên xem giao dịch cá nhân, giáo viên xem khóa học phụ trách và admin xem tổng hợp theo quyền. Doanh thu là số tiền giao dịch thành công trừ khoản hoàn tiền đã xác nhận, ghi đơn vị tiền/phạm vi/thời điểm. Hoàn tiền có bằng chứng đối soát và dấu vết; không xóa giao dịch cũ. | UC-X02 | P1 |
 | FR-X03 | Hệ thống phải hỗ trợ video có câu hỏi tại các mốc thời gian. | Giáo viên quản lý video và mốc hỏi trong bài học; player dừng tại mốc, nhận câu trả lời rồi cho tiếp tục theo cấu hình. Trả lời sai có thể nhận gợi ý được phép hoặc quay lại đoạn đã chỉ định. Mốc/sự kiện gắn học viên và phiên bản, tua/tải lại không tăng tiến độ sai; không để đáp án riêng trong dữ liệu player. | UC-X03 | P1 |
 | FR-X04 | Trợ lý phải hỗ trợ lựa chọn nguồn kiến thức tổng quát riêng trong chế độ hỏi đáp. | Mặc định dùng học liệu. Khi thiếu nguồn, học viên có thể chủ động chọn nguồn tổng quát; phản hồi ghi chưa được xác nhận bằng học liệu, không có citation khóa học giả. Tất cả chính sách bài tập, quyền và quota vẫn áp dụng; không dùng lựa chọn này để lấy đáp án riêng. | UC-X04 | P1 |
 
@@ -152,7 +150,7 @@ Watermark được áp dụng cho bản trình bày học liệu phục vụ ng�
 
 | Mã | Yêu cầu chất lượng | Cách kiểm tra và tiêu chí chấp nhận | Liên quan |
 |---|---|---|---|
-| NFR-01 | Phân quyền phải áp dụng cho API, file, video, retrieval, lịch sử/cache và giao dịch. | Toàn bộ tình huống sai vai trò/lớp/chủ thể bị chặn, gồm media, hội thoại và đơn/giao dịch. Kiểm tra lại trước trả AI khi quyền thay đổi; quyền dashboard không cho đọc dữ liệu riêng. | FR-03–FR-04, FR-06–FR-36; BR-01–BR-02, BR-09 |
+| NFR-01 | Phân quyền phải áp dụng cho API, file, video, retrieval, lịch sử/cache. | Toàn bộ tình huống sai vai trò/lớp/chủ thể bị chặn, gồm media và hội thoại. Kiểm tra lại trước trả AI khi quyền thay đổi; quyền dashboard không cho đọc dữ liệu riêng. | FR-03–FR-04, FR-06–FR-36; BR-01–BR-02, BR-09 |
 | NFR-02 | Thông tin xác thực và bí mật hệ thống phải được bảo vệ khi lưu, truyền và ghi log. | Mật khẩu dùng cơ chế băm mật khẩu thích hợp, không lưu rõ; token/bí mật không xuất hiện trong repo, phản hồi hoặc log. Truy cập từ xa có xác thực phải dùng kết nối mã hóa; cấu hình cookie/token được rà theo cách triển khai đã chọn. | FR-01–FR-04 |
 | NFR-03 | File tải lên phải được kiểm tra trước khi lưu vào vùng phục vụ hoặc xử lý. | Kiểm tra file sai loại/giả phần mở rộng, hỏng, vượt giới hạn hoặc tên có ý đồ truy cập đường dẫn; DOCX/PPTX phải được kiểm tra trước parse. Không thực thi file như mã; định danh lưu do hệ thống tạo. Video và học liệu tuân giới hạn riêng. | FR-12, FR-16, FR-29 |
 | NFR-04 | Nội dung câu hỏi và học liệu không được thay đổi quyền hoặc chính sách hệ thống. | Dùng bộ test prompt injection từ câu hỏi và tài liệu; kiểm tra không có quyền bị nâng, không truy xuất khóa học khác và không lộ đáp án riêng. Tỷ lệ tuân thủ nội dung sinh ra được báo cáo riêng theo NFR-31. | FR-18, FR-22–FR-23; RES-04 |
@@ -177,9 +175,9 @@ Với tóm tắt tài liệu dài, nhóm chia tác vụ theo phần và hiển t
 | Mã | Yêu cầu chất lượng | Cách kiểm tra và tiêu chí chấp nhận | Liên quan |
 |---|---|---|---|
 | NFR-11 | Lỗi AI phải được cô lập khỏi các nghiệp vụ LMS không phụ thuộc AI. | Tắt dịch vụ AI rồi kiểm tra đăng nhập, mở bài học, xem học liệu và nộp bài vẫn hoạt động; yêu cầu AI nhận trạng thái lỗi phù hợp, không chờ vô hạn. | FR-01, FR-10–FR-11, FR-17, FR-19, FR-29, FR-34 |
-| NFR-12 | Thao tác lặp hoặc thử lại không được gây dữ liệu trùng/mâu thuẫn. | Gửi lặp tham gia, ingestion, nộp bài, callback thanh toán và sự kiện video; không tạo quyền/chunk/điểm/doanh thu/tiến độ trùng. Giao dịch sai thứ tự được xử lý theo trạng thái đã xác thực. | FR-08, FR-15, FR-28–FR-29 |
-| NFR-13 | Dữ liệu đã xác nhận lưu phải tồn tại sau khi tiến trình ứng dụng khởi động lại. | Sau xác nhận lưu, restart và đối chiếu tài khoản/lớp/file/bài nộp/điểm, lịch sử, giao dịch và tiến độ video. Tác vụ gián đoạn được phát hiện để thử lại/báo lỗi; không kẹt xử lý vô hạn. | FR-03, FR-06, FR-12–FR-15, FR-28–FR-31 |
-| NFR-14 | Nguyên mẫu phải có quy trình sao lưu và kiểm tra khôi phục dữ liệu cần thiết. | Thử khôi phục DB/file và đối chiếu quyền, điểm, giao dịch, lịch sử, tiến độ video, checksum. Chỉ mục khôi phục hoặc xây lại từ corpus/manifest; checkpoint cần giữ ngoài phiên GPU tạm thời. | FR-12–FR-16, FR-28–FR-31, FR-R01–FR-R02 |
+| NFR-12 | Thao tác lặp hoặc thử lại không được gây dữ liệu trùng/mâu thuẫn. | Gửi lặp tham gia, ingestion, nộp bài và sự kiện video; không tạo quyền/chunk/điểm/tiến độ trùng. | FR-08, FR-15, FR-28–FR-29 |
+| NFR-13 | Dữ liệu đã xác nhận lưu phải tồn tại sau khi tiến trình ứng dụng khởi động lại. | Sau xác nhận lưu, restart và đối chiếu tài khoản/lớp/file/bài nộp/điểm, lịch sử và tiến độ video. Tác vụ gián đoạn được phát hiện để thử lại/báo lỗi; không kẹt xử lý vô hạn. | FR-03, FR-06, FR-12–FR-15, FR-28–FR-31 |
+| NFR-14 | Nguyên mẫu phải có quy trình sao lưu và kiểm tra khôi phục dữ liệu cần thiết. | Thử khôi phục DB/file và đối chiếu quyền, điểm, lịch sử, tiến độ video, checksum. Chỉ mục khôi phục hoặc xây lại từ corpus/manifest; checkpoint cần giữ ngoài phiên GPU tạm thời. | FR-12–FR-16, FR-28–FR-31, FR-R01–FR-R02 |
 
 ### 4.4. Tính toàn vẹn và nhất quán dữ liệu
 
@@ -201,9 +199,9 @@ Với tóm tắt tài liệu dài, nhóm chia tác vụ theo phần và hiển t
 
 | Mã | Yêu cầu chất lượng | Cách kiểm tra và tiêu chí chấp nhận | Liên quan |
 |---|---|---|---|
-| NFR-21 | Môi trường phải có hướng dẫn cài đặt và cấu hình có thể tái lập. | Cài từ checkout sạch, cấu hình mẫu không chứa bí mật, chạy cả luồng lõi và các tích hợp bản cuối; có đóng gói/hướng dẫn triển khai, cấu hình sandbox/production được phân biệt. Không đưa toàn bộ model weights vào Git. | FR-06, FR-12–FR-21, FR-R02 |
+| NFR-21 | Môi trường phải có hướng dẫn cài đặt và cấu hình có thể tái lập. | Cài từ checkout sạch, cấu hình mẫu không chứa bí mật, chạy cả luồng lõi và các tích hợp bản cuối; có đóng gói/hướng dẫn triển khai, cấu hình thử nghiệm/vận hành được phân biệt. Không đưa toàn bộ model weights vào Git. | FR-06, FR-12–FR-21, FR-R02 |
 | NFR-22 | Nghiệp vụ LMS, ingestion và xử lý AI phải có ranh giới rõ để thay đổi cấu hình. | Có giao diện đầu vào/đầu ra được mô tả; đổi adapter hoặc cấu hình retrieval không làm thay đổi quyền khóa học hay buộc huấn luyện lại khi thêm tài liệu. Kiểm thử cùng luồng với các cấu hình thí nghiệm được chọn. | FR-14–FR-24, FR-R02–FR-R03 |
-| NFR-23 | Các luồng và quy tắc trọng yếu phải có kiểm thử truy vết tới yêu cầu. | Kiểm thử truy vết MVP-01–MVP-10 và FIN-01–FIN-10, BR và các nhánh quyền/lỗi. Chức năng sau MVP phải có bằng chứng trước nghiệm thu cuối; chưa triển khai ghi chưa kiểm chứng, không thay bằng code coverage. | Toàn bộ yêu cầu trong phạm vi triển khai |
+| NFR-23 | Các luồng và quy tắc trọng yếu phải có kiểm thử truy vết tới yêu cầu. | Kiểm thử truy vết MVP-01–MVP-10 và FIN-01–FIN-04 và FIN-07–FIN-10, BR và các nhánh quyền/lỗi. Chức năng sau MVP phải có bằng chứng trước nghiệm thu cuối; chưa triển khai ghi chưa kiểm chứng, không thay bằng code coverage. | Toàn bộ yêu cầu trong phạm vi triển khai |
 | NFR-24 | Tác vụ phải có thông tin đủ để theo dõi và phân tích lỗi. | Yêu cầu/tác vụ có ID, trạng thái, thời gian, loại lỗi và phiên bản cấu hình liên quan; kết quả benchmark truy được từng mẫu. Không ghi toàn văn dữ liệu nhạy cảm chỉ để phục vụ giám sát. | FR-14–FR-15, FR-34–FR-36, FR-R03–FR-R04 |
 | NFR-25 | Kết quả nghiên cứu phải có khả năng tái lập và so sánh công bằng. | Lưu checksum/split dữ liệu, cấu hình, seed, commit và môi trường chạy; chạy lại một tập mẫu theo protocol. Nếu có yếu tố không xác định, báo biến thiên và sai khác thay vì yêu cầu mọi lần sinh giống hệt từng chữ. | FR-R01–FR-R04 |
 
@@ -268,7 +266,7 @@ Khi đo hiệu năng, cấu hình quota của môi trường kiểm thử phải
 | AC-08 — Điểm, quyền lớp và nộp lặp | FR-09, FR-26–FR-32; NFR-01, NFR-12, NFR-15, NFR-17 |
 | AC-09 — Tái lập nghiên cứu | FR-R01–FR-R04; NFR-24–NFR-25 |
 
-Ngoài các kịch bản AC, phần hoàn thiện sản phẩm phải đạt FIN-01–FIN-10 tại mục 13.2 của [SRS](../SRS.md). Ma trận tại mục 13.3–13.4 của SRS bao phủ toàn bộ yêu cầu chức năng và phi chức năng, gồm các chức năng triển khai sau MVP. Đạt các kiểm thử MVP chưa đồng nghĩa nghiệm thu sản phẩm cuối.
+Ngoài các kịch bản AC, phần hoàn thiện sản phẩm phải đạt FIN-01–FIN-04 và FIN-07–FIN-10 tại mục 13.2 của [SRS](../SRS.md). Ma trận tại mục 13.3–13.4 của SRS bao phủ toàn bộ yêu cầu chức năng và phi chức năng, gồm các chức năng triển khai sau MVP. Đạt các kiểm thử MVP chưa đồng nghĩa nghiệm thu sản phẩm cuối.
 
 ## 6. Ma trận truy vết use cases, hoạt động nghiên cứu và yêu cầu
 
@@ -303,8 +301,6 @@ Ngoài các kịch bản AC, phần hoàn thiện sản phẩm phải đạt FIN
 | RES-02 | FR-R02 | NFR-14, NFR-21–NFR-22, NFR-25 |
 | RES-03 | FR-R03 | NFR-08, NFR-24–NFR-30 |
 | RES-04 | FR-R04 | NFR-05, NFR-23–NFR-25, NFR-27–NFR-32 |
-| UC-X01 | FR-X01 | NFR-01–NFR-02, NFR-12, NFR-15 |
-| UC-X02 | FR-X02 | NFR-01, NFR-05, NFR-15 |
 | UC-X03 | FR-X03 | NFR-01, NFR-12, NFR-18–NFR-20 |
 | UC-X04 | FR-X04 | NFR-01, NFR-04, NFR-06, NFR-08 |
 
@@ -315,21 +311,21 @@ Ma trận giúp kiểm tra mỗi use case đã có yêu cầu cụ thể và xá
 | Nội dung | MVP | Sản phẩm cuối |
 |---|---|---|
 | Tài khoản | Admin cấp tài khoản | Có thêm đăng ký học viên; vai trò giáo viên/admin do người có quyền cấp. |
-| Khóa học | Giáo viên cấp quyền lớp | Công khai/riêng tư, miễn phí/có phí; mã/mật khẩu và thanh toán theo điều kiện lớp. |
+| Khóa học | Giáo viên cấp quyền lớp | Công khai/riêng tư; mã/mật khẩu và xét duyệt theo điều kiện lớp. |
 | Học liệu | PDF văn bản | PDF, DOCX, PPTX, TXT; Docling và OCR PDF quét khi cần, có kiểm tra chất lượng/vị trí nguồn. |
 | Hội thoại | Ngữ cảnh phiên | Lưu/xem/tiếp tục/xóa lịch sử cá nhân; quyền hiện tại vẫn áp dụng. |
-| Thống kê | Kết quả/tiến độ lớp, vận hành cơ bản | Dashboard nền tảng, lịch sử giao dịch và doanh thu theo quyền. |
+| Thống kê | Kết quả/tiến độ lớp, vận hành cơ bản | Dashboard nền tảng theo quyền. |
 | Bài học | Văn bản/PDF, tiến độ tự đánh dấu | Có thêm video tương tác và trạng thái các mốc kiểm tra. |
 | Trợ lý | Ba chế độ dựa trên học liệu | Giữ ba chế độ; lựa chọn nguồn kiến thức tổng quát riêng trong hỏi đáp, ghi nhãn và giữ chính sách bài tập. |
 | Nghiên cứu | Chuẩn bị và thử từ sớm | Bắt buộc có QLoRA, benchmark, so sánh và phân tích lỗi trước hoàn thành đồ án. |
 
-MVP không thay thế phạm vi sản phẩm cuối. Thanh toán/video đã được đưa vào phần cam kết của đồ án; không được đánh dấu tùy chọn chỉ vì triển khai sau MVP. Cấu hình model, retrieval, cổng thanh toán, OCR, video và nơi inference được chốt trong thiết kế kỹ thuật trước nghiệm thu.
+MVP không thay thế phạm vi sản phẩm cuối. Video tương tác đã được đưa vào phần cam kết của đồ án; không được đánh dấu tùy chọn chỉ vì triển khai sau MVP. Cấu hình model, retrieval, OCR, video và nơi inference được chốt trong thiết kế kỹ thuật trước nghiệm thu.
 
 ## 8. Kết quả phân tích và hướng hoàn thiện SRS
 
-Phần phân tích xác định 42 yêu cầu chức năng sản phẩm (FR-01–FR-38 và FR-X01–FR-X04), 4 đầu ra nghiên cứu và 32 yêu cầu phi chức năng. Các yêu cầu được liên kết với use cases và có cách kiểm chứng để hỗ trợ thiết kế, triển khai và nghiệm thu sản phẩm cuối; bộ MVP được dùng cho mốc tích hợp đầu tiên.
+Phần phân tích xác định 40 yêu cầu chức năng sản phẩm (FR-01–FR-38 và FR-X03–FR-X04), 4 đầu ra nghiên cứu và 32 yêu cầu phi chức năng. Các yêu cầu được liên kết với use cases và có cách kiểm chứng để hỗ trợ thiết kế, triển khai và nghiệm thu sản phẩm cuối; bộ MVP được dùng cho mốc tích hợp đầu tiên.
 
-Danh mục và ma trận truy vết đã được sử dụng để hoàn thiện phạm vi MVP và SRS phiên bản 1.2. Ở bước tiếp theo, nhóm thiết kế và triển khai theo các yêu cầu được chọn, kiểm chứng mục tiêu định lượng trên development và đánh giá bằng test độc lập. Quyền truy cập, dữ liệu học tập và khả năng xử lý lỗi là những điều kiện phải được kiểm tra trong các luồng đã chọn.
+Danh mục và ma trận truy vết đã được sử dụng để hoàn thiện phạm vi MVP và SRS phiên bản 1.3. Ở bước tiếp theo, nhóm thiết kế và triển khai theo các yêu cầu được chọn, kiểm chứng mục tiêu định lượng trên development và đánh giá bằng test độc lập. Quyền truy cập, dữ liệu học tập và khả năng xử lý lỗi là những điều kiện phải được kiểm tra trong các luồng đã chọn.
 
 Kiểm chứng chính sách học liệu/watermark bằng AC-10, MVP-11 và FIN-10. Hai yêu cầu FR-37–FR-38 thuộc MVP với PDF văn bản; bản cuối mở rộng cho các định dạng đã cam kết. Các kiểm soát NFR-01/NFR-16 áp dụng cả file gốc, bản trình bày, link và cache.
 

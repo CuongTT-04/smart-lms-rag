@@ -19,6 +19,7 @@ class ChatRuntime:
     config: dict
     generate: Callable
     qa_reranker: object | None = None
+    summarize: Callable | None = None
 
 
 def setting(name, default=''):
@@ -108,8 +109,12 @@ def _load_runtime(revision):
         if str(setting('AI_QA_RERANK')).strip().lower() in {'1', 'true'}:
             from apps.ai.retrieval.reranker import QAReranker
             qa_reranker = QAReranker(catalog)
+        summarize = None
+        if generator_path == 'apps.ai.backend_inference.generate_answer':
+            from .backend_inference import summarize_step
+            summarize = summarize_step
         return ChatRuntime(index, _embedding_service(json.dumps(embedding_config.__dict__,sort_keys=True)),
-                           catalog, config, generate, qa_reranker)
+                           catalog, config, generate, qa_reranker, summarize)
     except Exception as exc:
         raise DocumentError('RETRIEVAL_UNAVAILABLE', 'Chỉ mục học liệu chưa sẵn sàng.', 503) from exc
 

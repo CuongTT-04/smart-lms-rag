@@ -49,6 +49,35 @@ def snapshot(sender, instance, raw=False, **kwargs):
     instance._notification_before = sender._base_manager.filter(pk=instance.pk).values().first() if instance.pk else None
 
 
+def permitted_admins(permission):
+    from apps.users.models import User
+    candidates = User.objects.filter(
+        role='ADMIN', is_active=True, status=User.Status.ACTIVE,
+    ).prefetch_related('user_permissions', 'groups__permissions')
+    return [admin.pk for admin in candidates if admin.has_perm(permission)]
+
+
+def _clear_perm_cache(user):
+    for attr in ('_perm_cache', '_user_perm_cache', '_group_perm_cache'):
+        if hasattr(user, attr):
+            delattr(user, attr)
+
+
+def admin_has_live_permission(user, permission):
+    from apps.users.models import User
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'pk', None) is not None and hasattr(user, 'refresh_from_db'):
+        try:
+            user.refresh_from_db(fields=['is_active', 'status', 'role', 'is_superuser'])
+        except User.DoesNotExist:
+            return False
+    if user.role != User.Role.ADMIN or not user.is_active or user.status != User.Status.ACTIVE:
+        return False
+    _clear_perm_cache(user)
+    return user.has_perm(permission)
+
+
 @receiver(post_save)
 def transition(sender, instance, created, raw=False, **kwargs):
     label = sender._meta.label
@@ -69,7 +98,7 @@ def transition(sender, instance, created, raw=False, **kwargs):
 
     if label == 'users.User':
         if created or changed('status'):
-            admins = sender.objects.filter(role='ADMIN', is_active=True).values_list('pk', flat=True)
+            admins = permitted_admins('users.view_user')
             emit('USER_REGISTERED' if created else 'USER_STATUS', 'Có tài khoản mới' if created else 'Trạng thái tài khoản đã thay đổi', admins, {'admin': True, 'user_id': str(instance.pk)}, by=instance if created else actor, body=instance.username)
             if not created:
                 emit('ACCOUNT_STATUS', 'Tài khoản của bạn đã được khôi phục' if instance.status == 'ACTIVE' else 'Tài khoản của bạn đã bị tạm khóa', [instance.pk], {})

@@ -1,14 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowUp, ArrowUpRight, FileText, History, MessageSquarePlus, X } from 'lucide-react'
+import { ArrowUp, ArrowUpRight, History, MessageSquarePlus, X } from 'lucide-react'
 import { listConversations, createConversation, getConversation, sendChat, chatErrorMessage } from '../../services/ai.service'
 import ChatAnswer from './ChatAnswer'
 import ChatUserMessage from './ChatUserMessage'
 import DocumentSummary from './DocumentSummary'
+import AssistantSelectors from './AssistantSelectors'
 
 function restoreTurns(rows) {
   return rows.map(row => ({ id: row.id, position: row.position, question: row.question, createdAt: row.created_at,
-    pending: row.status === 'PENDING', result: row.result, error: row.error ? chatErrorMessage({data: row.error}) : null, restored: true }))
+    pending: row.status === 'PENDING', modelProfile: row.model_profile || row.result?.model_profile || 'tuned_rag', result: row.result, error: row.error ? chatErrorMessage({data: row.error}) : null, restored: true }))
 }
 
 function mergeTurns(previous, incoming) {
@@ -23,6 +24,8 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   const [conversation, setConversation] = useState(null)
   const [turns, setTurns] = useState([])
   const [question, setQuestion] = useState('')
+  const [sourceMode, setSourceMode] = useState('qa')
+  const [modelProfile, setModelProfile] = useState('tuned_rag')
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -30,7 +33,6 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   const [olderBefore, setOlderBefore] = useState(null)
   const [olderLoading, setOlderLoading] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [summaryOpen, setSummaryOpen] = useState(false)
   const [historyClosing, setHistoryClosing] = useState(false)
   const historyId = useId()
   const [sessions, setSessions] = useState([])
@@ -49,6 +51,8 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   const historyAnchor = useRef(null)
   const thread = useRef(null)
   const content = useRef(null)
+  const chatContent = useRef(null)
+  const selectorFocus = useRef(null)
   const pinned = useRef(true)
   const blocked = busy || loading || !!loadError || !visible || turns.some(turn => turn.pending || turn.uncertain)
   const latest = turns.at(-1)
@@ -56,6 +60,13 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     ? [...new Set(latest.result.suggested_questions.slice(0, 3).filter(value => typeof value === 'string' && value.trim() && value.length <= 240).map(value => value.trim()))]
       .filter(value => !turns.some(turn => turn.question.trim().toLocaleLowerCase('vi') === value.toLocaleLowerCase('vi')))
     : []
+
+  useEffect(() => {
+    if (selectorFocus.current) {
+      chatContent.current?.querySelector(`[role="combobox"][aria-label="${selectorFocus.current}"]`)?.focus()
+      selectorFocus.current = null
+    }
+  }, [sourceMode, modelProfile])
 
   function closeHistory(restoreFocus = false) {
     setHistoryClosing(historyOpen); setHistoryOpen(false)
@@ -150,6 +161,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   }, [conversation?.id, busy, visible, turns])
 
   function newChat() {
+    setSourceMode('qa')
     sending.current = false
     active.current?.abort(); olderRequest.current?.abort(); ++generation.current
     initialized.current = true; currentConversation.current = null; pinned.current = true
@@ -159,6 +171,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   }
 
   async function selectConversation(id) {
+    setSourceMode('qa')
     sending.current = false
     active.current?.abort(); olderRequest.current?.abort()
     const controller = new AbortController(), epoch = ++generation.current
@@ -203,6 +216,8 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     if (sending.current || busy || loading || loadError || !visible || !text || turns.some(turn => turn.pending) || (!retryTurn && turns.some(turn => turn.uncertain))) return
     sending.current = true
     const messageId = retryTurn?.clientMessageId || crypto.randomUUID()
+    const requestProfile = retryTurn?.modelProfile || modelProfile
+    const modelOptions = requestProfile === 'base_rag' ? { model_profile: requestProfile } : {}
     olderRequest.current?.abort(); setOlderLoading(false)
     const controller = new AbortController(), epoch = ++generation.current
     active.current?.abort(); active.current = controller
@@ -211,19 +226,26 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     setTurns(previous => retryTurn ? previous.map(turn => turn.id === retryTurn.id ?
       { ...turn, pending: true, uncertain: false, error: null } : turn) :
       [...previous, { id: messageId, clientMessageId: messageId, position: Math.max(0, ...previous.map(turn => turn.position || 0))+1,
-        question: text, createdAt: new Date().toISOString(), pending: true, restored: false }])
+        question: text, modelProfile: requestProfile, createdAt: new Date().toISOString(), pending: true, restored: false }])
     if (input.current) input.current.style.height = '24px'
     try {
-      let id = currentConversation.current
-      if (!id) {
-        const created = await createConversation(selector, { signal: controller.signal })
-        if (!valid()) return
-        id = created.id; currentConversation.current = id; setConversation(created)
+      const requestMode = retryTurn?.mode || (selectedQuestion ? 'qa' : sourceMode)
+      if (requestMode === 'general') {
+        const data = await sendChat({ ...scope, ...modelOptions, question: text, mode: 'general' }, { signal: controller.signal })
+        if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
+          { ...turn, mode: 'general', pending: false, result: data } : turn))
+      } else {
+        let id = currentConversation.current
+        if (!id) {
+          const created = await createConversation(selector, { signal: controller.signal })
+          if (!valid()) return
+          id = created.id; currentConversation.current = id; setConversation(created)
+        }
+        const data = await sendChat({ ...scope, ...modelOptions, document_ids: [documentId], conversation_id: id,
+          client_message_id: messageId, question: text, mode: 'qa' }, { signal: controller.signal })
+        if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
+          { ...turn, mode: 'qa', id: data.turn_id || turn.id, pending: data.status === 'PENDING', result: data.status === 'PENDING' ? null : data } : turn))
       }
-      const data = await sendChat({ ...scope, document_ids: [documentId], conversation_id: id,
-        client_message_id: messageId, question: text, mode: 'qa' }, { signal: controller.signal })
-      if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
-        { ...turn, id: data.turn_id || turn.id, pending: data.status === 'PENDING', result: data.status === 'PENDING' ? null : data } : turn))
     } catch (error) {
       const uncertain = !error.status || (error.status >= 500 && !error.data?.code)
       if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
@@ -251,7 +273,6 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     </section>
 
   const toolbar = <div className="ai-chat-toolbar" role="group" aria-label="Thao tác hội thoại">
-    <button className="ai-chat-tool" type="button" aria-label="Tóm tắt học liệu" title="Tóm tắt học liệu" aria-expanded={summaryOpen} onClick={() => setSummaryOpen(value => !value)}><FileText size={18} /></button>
     <button className="ai-chat-tool" type="button" aria-label="Chat mới" title="Chat mới" onClick={newChat}><MessageSquarePlus size={18} /></button>
     <div className="ai-chat-history-anchor" ref={historyAnchor}>
       <button className="ai-chat-tool" type="button" aria-label="Lịch sử" title="Lịch sử" ref={historyTrigger} aria-haspopup="dialog" aria-controls={historyId} aria-expanded={historyOpen}
@@ -260,9 +281,15 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     </div>
   </div>
 
-  return <div className="ai-chat-content">
+  const selectors = <AssistantSelectors sourceMode={sourceMode} modelProfile={modelProfile} allowSummary onModelChange={event => {
+    selectorFocus.current = 'Mô hình AI'; setModelProfile(event.target.value)
+  }} disabled={blocked} onSourceChange={event => {
+    selectorFocus.current = 'Chế độ'; setSourceMode(event.target.value)
+  }} />
+
+  return <div className="ai-chat-content" ref={chatContent}>
     {toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar}
-    {summaryOpen && visible && <DocumentSummary key={selectorKey} scope={scope} documentId={documentId} onClose={() => setSummaryOpen(false)} onOpenCitation={onOpenCitation} />}
+    {sourceMode === 'summary' ? visible && <DocumentSummary key={selectorKey} scope={scope} documentId={documentId} modelProfile={modelProfile} selectors={selectors} onOpenCitation={onOpenCitation} /> : <>
     {loading && <p className="ai-chat-empty" role="status">Đang tải hội thoại…</p>}
     {loadError && <div><p className="error-banner" role="alert">{loadError}</p><button className="ai-chat-retry" type="button" onClick={() => {
       active.current?.abort(); initialized.current = false; setLoadError(''); setLoading(true); setReload(value => value+1)
@@ -287,13 +314,15 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
       </section>)}</div>
       {!loading && !loadError && !turns.length && <p className="ai-chat-empty">Bắt đầu cuộc trò chuyện về học liệu này.</p>}
     </div>
+    {selectors}
     <form className="ai-chat-compose" onSubmit={submit}>
-      <textarea ref={input} aria-label="Câu hỏi cho ayo" rows={1} maxLength={8000} placeholder="Hỏi ayo…" disabled={blocked} value={question}
+      <textarea ref={input} aria-label="Câu hỏi cho ayo" rows={1} maxLength={8000} placeholder={sourceMode === 'general' ? 'Hỏi ngoài phạm vi học liệu…' : 'Hỏi ayo…'} disabled={blocked} value={question}
         onChange={event => { setQuestion(event.target.value); resizeInput() }} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(event) }
         }} />
       <button className="ai-chat-send" type="submit" aria-label="Gửi câu hỏi" title="Gửi câu hỏi" disabled={blocked || !question.trim()}><ArrowUp size={19} /></button>
     </form>
-    <p className="ai-chat-disclaimer">ayo có thể sai — hãy đối chiếu với học liệu.</p>
+    </>}
+    <p className="ai-chat-disclaimer">Ayo có thể sai - Hãy đối chiếu với học liệu</p>
   </div>
 }

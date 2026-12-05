@@ -4,7 +4,7 @@
 - **Sinh viên thực hiện:** Trần Tuấn Cường.
 - **Hạng mục:** Phân tích actors và use cases.
 - **Ngày cập nhật:** 03/10/2026.
-- **Phạm vi sử dụng:** Phân tích toàn bộ sản phẩm đồ án; giai đoạn MVP được ghi riêng trong [MVP](mvp-scope.md), yêu cầu bản cuối trong [SRS phiên bản 1.2](../SRS.md).
+- **Phạm vi sử dụng:** Phân tích toàn bộ sản phẩm đồ án; giai đoạn MVP được ghi riêng trong [MVP](mvp-scope.md), yêu cầu bản cuối trong [SRS phiên bản 1.3](../SRS.md).
 
 ## 1. Tổng quan bài toán
 
@@ -20,7 +20,7 @@ Mục tiêu của phần phân tích này là xác định các tác nhân sử 
 
 Hệ thống gồm giao diện web, dịch vụ nghiệp vụ LMS, cơ sở dữ liệu, bộ xử lý tài liệu và dịch vụ trợ lý AI. Các thành phần như LLM, bộ truy xuất, bộ tạo embedding và tiến trình xử lý tài liệu nằm bên trong hệ thống, vì vậy không được xem là actor độc lập.
 
-Actors của sản phẩm gồm bốn nhóm người dùng: khách chưa đăng nhập, học viên, giáo viên, quản trị viên; cùng tác nhân tích hợp cổng thanh toán. Cổng thanh toán là tác nhân ngoài hệ thống trong chức năng khóa học có phí của sản phẩm cuối. Hoạt động chuẩn bị dữ liệu, huấn luyện và đánh giá mô hình thuộc môi trường nghiên cứu riêng, không phải chức năng dành cho học viên.
+Actors của sản phẩm gồm bốn nhóm người dùng: khách chưa đăng nhập, học viên, giáo viên, quản trị viên. Hoạt động chuẩn bị dữ liệu, huấn luyện và đánh giá mô hình thuộc môi trường nghiên cứu riêng, không phải chức năng dành cho học viên.
 
 ### 2.2. Phạm vi chức năng dự kiến
 
@@ -35,7 +35,7 @@ Nhóm tập trung vào các chức năng sau:
 
 Sản phẩm được xây dựng ở mức nguyên mẫu. Phần đánh giá nghiên cứu dự kiến sử dụng tài liệu của 2–3 môn học và bộ benchmark khoảng 300–800 câu hỏi chuẩn. Số môn học và số câu hỏi này xác định quy mô thí nghiệm, không phải giới hạn cố định của phần mềm.
 
-Các chức năng thanh toán, thống kê doanh thu và video tương tác thuộc sản phẩm cuối, triển khai sau MVP nhưng phải hoàn thành trước nghiệm thu đồ án. Chế độ trả lời bằng kiến thức tổng quát ngoài học liệu cũng được tách khỏi luồng hỏi đáp theo khóa học.
+Video tương tác thuộc sản phẩm cuối, triển khai sau MVP nhưng phải hoàn thành trước nghiệm thu đồ án. Chế độ trả lời bằng kiến thức tổng quát ngoài học liệu cũng được tách khỏi luồng hỏi đáp theo khóa học.
 
 ### 2.3. Nguyên tắc hoạt động của trợ lý AI
 
@@ -55,7 +55,6 @@ Việc thêm tài liệu mới làm thay đổi kho tri thức và chỉ mục R
 | A-02 | Học viên | Tham gia khóa học, học bài, hỏi đáp, nhận gợi ý, tóm tắt, làm bài và theo dõi kết quả. | Khóa học được cấp quyền và dữ liệu học tập của chính mình. |
 | A-03 | Giáo viên | Tạo khóa học, tổ chức học liệu, xây bài đánh giá, chấm bài và theo dõi lớp. | Khóa học do mình quản lý hoặc được phân công. |
 | A-04 | Quản trị viên | Quản lý tài khoản, vai trò và theo dõi tình trạng sử dụng nền tảng. | Chức năng quản trị được cấp; quyền đọc nội dung riêng cần được xác định riêng. |
-| X-01 | Cổng thanh toán | Xử lý giao dịch và cung cấp kết quả thanh toán trong chức năng khóa học có phí của bản cuối. | API và thông báo giao dịch đã được xác thực. |
 
 Một cá nhân có thể có nhiều vai trò. Tuy nhiên, quyền thực hiện thao tác phải được kiểm tra trên từng khóa học và đối tượng dữ liệu. Ví dụ, một giáo viên không được sửa tài liệu của khóa học do giáo viên khác quản lý chỉ vì có cùng vai trò giáo viên.
 
@@ -65,7 +64,7 @@ Thành viên phát triển và người chấm bộ mẫu nghiên cứu không p
 
 ## 4. Danh mục use cases của sản phẩm
 
-Nhóm phân tích 29 use cases của sản phẩm cuối: UC-01–UC-25 và UC-X01–UC-X04. P0/P1 xác định thứ tự triển khai; giai đoạn MVP hoặc sau MVP không được suy ra chỉ từ mức ưu tiên. Các use case sau MVP vẫn là cam kết nghiệm thu bản cuối. Hoạt động RES tại mục 8 phục vụ nghiên cứu, không phải use cases của LMS.
+Nhóm phân tích 27 use cases của sản phẩm cuối: UC-01–UC-25 và UC-X03–UC-X04. P0/P1 xác định thứ tự triển khai; giai đoạn MVP hoặc sau MVP không được suy ra chỉ từ mức ưu tiên. Các use case sau MVP vẫn là cam kết nghiệm thu bản cuối. Hoạt động RES tại mục 8 phục vụ nghiên cứu, không phải use cases của LMS.
 
 | Mã | Use case | Actor chính | Ưu tiên | Mục tiêu |
 |---|---|---|---|---|
@@ -95,7 +94,7 @@ Nhóm phân tích 29 use cases của sản phẩm cuối: UC-01–UC-25 và UC-X
 | UC-24 | Xem thống kê nền tảng | A-04 | P1 | Theo dõi người dùng, khóa học và hoạt động tổng hợp. |
 | UC-25 | Giám sát dịch vụ AI và kiểm soát sử dụng | A-04 | P1 | Theo dõi lỗi, trạng thái và hạn mức sử dụng AI. |
 
-UC-01, UC-05, UC-16, UC-24 và UC-X01–UC-X04 thực hiện sau MVP nhưng thuộc bản cuối. Trong MVP, UC-06 dùng giáo viên cấp quyền; bản cuối hỗ trợ các điều kiện công khai/riêng tư và miễn phí/có phí.
+UC-01, UC-05, UC-16, UC-24 và UC-X03–UC-X04 thực hiện sau MVP nhưng thuộc bản cuối. Trong MVP, UC-06 dùng giáo viên cấp quyền; bản cuối hỗ trợ các điều kiện công khai/riêng tư.
 
 ## 5. Ma trận quyền truy cập
 
@@ -147,7 +146,7 @@ Mỗi use case được mô tả qua mục tiêu, tiền điều kiện, luồng
 - **Actor / mục tiêu:** giáo viên tạo không gian học tập và kiểm soát việc công bố.
 - **Tiền điều kiện / kích hoạt:** có vai trò giáo viên; chọn tạo khóa học hoặc chỉnh sửa khóa học được quản lý.
 - **Luồng chính:** nhập tên, mô tả và thông tin khóa học → thiết lập khả năng hiển thị/tham gia → lưu → quản lý nội dung và công bố khi đủ điều kiện.
-- **Ngoại lệ:** thiếu thông tin hoặc không có quyền sở hữu/phân công thì từ chối; thiết lập trả phí chuyển sang phạm vi mở rộng. Trạng thái nháp/đang mở/lưu trữ áp dụng theo SRS; loại công khai/riêng tư và miễn phí/có phí là thuộc tính riêng.
+- **Ngoại lệ:** thiếu thông tin hoặc không có quyền sở hữu/phân công thì từ chối. Trạng thái nháp/đang mở/lưu trữ áp dụng theo SRS; loại công khai/riêng tư là thuộc tính riêng.
 - **Hậu điều kiện:** khóa học có định danh và giáo viên chịu trách nhiệm; hiển thị theo trạng thái/quyền đã thiết lập.
 
 ### UC-05 Tìm và xem giới thiệu khóa học
@@ -162,9 +161,9 @@ Mỗi use case được mô tả qua mục tiêu, tiền điều kiện, luồng
 
 - **Actor / mục tiêu:** học viên nhận quyền học theo điều kiện lớp; giáo viên có thể cấp quyền theo chính sách.
 - **Tiền điều kiện / kích hoạt:** tài khoản học viên hoạt động, khóa đang mở; chọn tham gia hoặc nhận quyền được cấp.
-- **Luồng chính:** kiểm tra khóa học → lớp công khai miễn phí cho tự tham gia; lớp riêng tư xác thực mã/mật khẩu; lớp có phí yêu cầu giao dịch thành công đã được server xác thực → tạo quan hệ tham gia một lần → mở nội dung được công bố.
-- **Ngoại lệ:** lớp riêng tư có phí phải thỏa cả điều kiện lớp và thanh toán; callback/đơn từ client không tự cấp quyền. Mã sai, hết quyền, lớp đóng hoặc giao dịch chưa thành công không cấp quyền. Thao tác lặp không tạo bản ghi trùng.
-- **Hậu điều kiện:** quyền gắn đúng học viên/khóa học. MVP chỉ dùng giáo viên cấp quyền; bản cuối có đầy đủ điều kiện trên và UC-X01.
+- **Luồng chính:** kiểm tra khóa học → lớp công khai miễn phí cho tự tham gia; lớp riêng tư xác thực mã/mật khẩu → tạo quan hệ tham gia một lần → mở nội dung được công bố.
+- **Ngoại lệ:** Mã sai, hết quyền hoặc lớp đóng không cấp quyền. Thao tác lặp không tạo bản ghi trùng.
+- **Hậu điều kiện:** quyền gắn đúng học viên/khóa học. MVP chỉ dùng giáo viên cấp quyền; bản cuối có đầy đủ điều kiện trên.
 
 ### UC-07 Quản lý thành viên khóa học
 
@@ -318,7 +317,7 @@ Mỗi use case được mô tả qua mục tiêu, tiền điều kiện, luồng
 - **Tiền điều kiện / kích hoạt:** có quyền thống kê khóa học; mở báo cáo và chọn phạm vi.
 - **Luồng chính:** chọn khóa học/bài/thời gian → tổng hợp tiến độ, lượt nộp và phân bố điểm → xem số liệu và phạm vi tính toán.
 - **Ngoại lệ:** chưa có hoạt động thì hiển thị dữ liệu rỗng; người chưa có điểm không được tự coi là điểm 0; không có quyền thì từ chối.
-- **Hậu điều kiện:** số liệu có định nghĩa thống nhất với UC-09/UC-19/UC-20/UC-21. Không đưa doanh thu vào báo cáo MVP.
+- **Hậu điều kiện:** số liệu có định nghĩa thống nhất với UC-09/UC-19/UC-20/UC-21.
 
 ### UC-24 Xem thống kê nền tảng
 
@@ -326,7 +325,7 @@ Mỗi use case được mô tả qua mục tiêu, tiền điều kiện, luồng
 - **Tiền điều kiện / kích hoạt:** có quyền quản trị thống kê; mở dashboard.
 - **Luồng chính:** chọn phạm vi → xem tổng người dùng, khóa học và hoạt động ở mức tổng hợp → kiểm tra thời điểm cập nhật.
 - **Ngoại lệ:** không đủ quyền hoặc lỗi tổng hợp thì báo phù hợp; quyền xem số liệu tổng hợp không tự cấp quyền đọc hội thoại/tài liệu riêng.
-- **Hậu điều kiện:** admin có số liệu phục vụ vận hành; doanh thu chỉ bổ sung khi thực hiện UC-X01/UC-X02.
+- **Hậu điều kiện:** admin có số liệu phục vụ vận hành.
 
 ### UC-25 Giám sát dịch vụ AI và kiểm soát sử dụng
 
@@ -367,7 +366,6 @@ flowchart LR
     Student["A-02 Học viên"]
     Teacher["A-03 Giáo viên"]
     Admin["A-04 Admin"]
-    Gateway["X-01 Cổng thanh toán"]
 
     subgraph LMS["Ranh giới sản phẩm LMS thông minh"]
         Auth["UC-01–UC-03<br/>Tài khoản và xác thực"]
@@ -376,7 +374,6 @@ flowchart LR
         AI["UC-13–UC-17<br/>Hỏi đáp · Gợi ý · Tóm tắt · nguồn tổng quát riêng"]
         Assessment["UC-18–UC-22<br/>Quiz · Bài tập · Kết quả"]
         Analytics["UC-23–UC-25<br/>Thống kê và vận hành"]
-        Payment["UC-X01–UC-X02<br/>Thanh toán và doanh thu"]
         Video["UC-X03<br/>Video tương tác"]
     end
 
@@ -395,10 +392,6 @@ flowchart LR
     Teacher --> Analytics
     Admin --> Auth
     Admin --> Analytics
-    Student --> Payment
-    Teacher --> Payment
-    Admin --> Payment
-    Gateway --> Payment
     Student --> Video
     Teacher --> Video
 ```
@@ -438,7 +431,7 @@ Tài liệu trong tập kiểm thử có thể được đưa vào chỉ mục R
 | BR-10 | Thêm học liệu cập nhật kho tri thức RAG; huấn luyện QLoRA được thực hiện trong quy trình nghiên cứu riêng. | UC-10–UC-11, RES-02 |
 | BR-11 | Dữ liệu và cấu hình thí nghiệm phải có phiên bản để truy vết kết quả. | RES-01–RES-04 |
 | BR-12 | Khi AI hoặc tiến trình xử lý tài liệu gặp lỗi, hệ thống hiển thị trạng thái đúng và cho phép thử lại khi phù hợp. | UC-11, UC-13–UC-15, UC-25 |
-| BR-13 | Điều kiện lớp và phí được kiểm tra phía server; callback được xác thực, xử lý lặp nhất quán và chỉ cấp quyền/ghi doanh thu một lần. | UC-06, UC-X01–UC-X02 |
+| BR-13 | Backend kiểm tra điều kiện của lớp và chỉ tạo một lượt ghi danh hợp lệ cho mỗi học viên. | UC-06 |
 | BR-14 | Video/mốc theo quyền và phiên bản; tua, tải lại hoặc sự kiện trùng không tạo tiến độ/hoàn thành sai; đáp án riêng không trả trước công bố. | UC-09, UC-X03 |
 | BR-15 | Lịch sử thuộc học viên, kiểm tra quyền hiện hành khi xem/tiếp tục; xóa theo chính sách, không cấp quyền đọc hội thoại cho giáo viên/admin mặc định. | UC-16 |
 | BR-16 | Nguồn tổng quát cần lựa chọn riêng và ghi nhãn, không gắn citation học liệu giả hoặc bỏ qua chính sách bài tập. | UC-X04, UC-14, UC-17 |
@@ -459,7 +452,7 @@ Tài liệu trong tập kiểm thử có thể được đưa vào chỉ mục R
 | AC-09 | Chạy lại thí nghiệm với cùng phiên bản dữ liệu và cấu hình. | Truy vết được câu trả lời, context, citation và kết quả đo; không dùng nhãn test để fine-tune. | RES-01–RES-04; BR-11 |
 | AC-10 | Upload học liệu rồi chuyển bảo vệ → công khai → bảo vệ; thử tải trực tiếp và bằng tài khoản sai quyền. | Mặc định có watermark/không tải; công khai có bản sạch tải được theo quyền; đổi lại bảo vệ chặn tải mới. Không lộ bản sạch qua cache/citation và không ảnh hưởng chính sách tài liệu khác. | UC-10–UC-12; BR-17; FR-37–FR-38 |
 
-Các kịch bản trên xác định hành vi cần kiểm tra. Ngưỡng chất lượng AI, độ trễ, giới hạn file và quota được đặc tả trong yêu cầu phi chức năng và SRS; các mục tiêu ban đầu cần kiểm chứng bằng thử nghiệm. Các chức năng sau MVP phải đạt FIN-01–FIN-10 tại mục 13.2 của SRS, gồm đăng ký/tìm khóa học, học liệu đa định dạng/OCR, lịch sử, dashboard, thanh toán, doanh thu, video và lựa chọn nguồn tổng quát.
+Các kịch bản trên xác định hành vi cần kiểm tra. Ngưỡng chất lượng AI, độ trễ, giới hạn file và quota được đặc tả trong yêu cầu phi chức năng và SRS; các mục tiêu ban đầu cần kiểm chứng bằng thử nghiệm. Các chức năng sau MVP phải đạt FIN-01–FIN-04 và FIN-07–FIN-10 tại mục 13.2 của SRS, gồm đăng ký/tìm khóa học, học liệu đa định dạng/OCR, lịch sử, dashboard, video và lựa chọn nguồn tổng quát.
 
 ## 10. Use cases sản phẩm cuối triển khai sau MVP
 
@@ -467,18 +460,16 @@ Các chức năng dưới đây triển khai sau giai đoạn MVP nhưng vẫn p
 
 | Mã | Use case | Actor | Luồng chính dự kiến | Điểm cần lưu ý |
 |---|---|---|---|---|
-| UC-X01 | Thanh toán để tham gia khóa học | A-02, X-01 | Tạo đơn, thực hiện thanh toán, xác thực kết quả phía máy chủ và cấp quyền khi giao dịch thành công. | Xử lý giao dịch chờ/thất bại, thông báo lặp và hoàn tiền đã được xác nhận; không cấp quyền chỉ dựa vào thông báo phía trình duyệt. |
-| UC-X02 | Xem doanh thu và lịch sử giao dịch | A-02, A-03, A-04 | Học viên xem giao dịch cá nhân; giáo viên xem doanh thu của mình; quản trị viên xem tổng hợp. | Thống nhất trạng thái giao dịch, cách tính doanh thu và phạm vi quyền. |
 | UC-X03 | Học qua video tương tác | A-02, A-03 | Giáo viên đặt mốc câu hỏi; học viên xem video, trả lời và nhận gợi ý hoặc xem lại đoạn liên quan. | Xác định cách cung cấp video, ghi tiến độ và áp dụng chính sách trợ giúp. |
 | UC-X04 | Hỏi kiến thức tổng quát ngoài học liệu | A-02 | Người dùng chọn chế độ riêng và nhận câu trả lời có thông báo rằng chưa được xác nhận bằng tài liệu khóa học. | Không tự bật khi thiếu nguồn; vẫn áp dụng quyền và chính sách bài tập. |
 
 ## 11. Quyết định phạm vi và thiết kế tiếp theo
 
-SRS mô tả toàn bộ sản phẩm đồ án. Đăng ký, tìm lớp, dashboard, học liệu đa định dạng/OCR, thanh toán và video không còn là phương án tùy chọn; chúng nằm trong phần hoàn thiện sau MVP. Nguyên tắc theo quyền và chính sách bài tập áp dụng cả lịch sử, nguồn tổng quát và mốc video.
+SRS mô tả toàn bộ sản phẩm đồ án. Đăng ký, tìm lớp, dashboard, học liệu đa định dạng/OCR và video không còn là phương án tùy chọn; chúng nằm trong phần hoàn thiện sau MVP. Nguyên tắc theo quyền và chính sách bài tập áp dụng cả lịch sử, nguồn tổng quát và mốc video.
 
-MVP triển khai trước 21 use cases lõi trong giới hạn đã ghi; sản phẩm cuối hoàn thành 29 use cases. Hoạt động nghiên cứu RES-01–RES-04 thực hiện riêng và không tạo actor hoặc nhóm quyền người dùng LMS. Cổng thanh toán là tác nhân tích hợp ngoài hệ thống.
+MVP triển khai trước 21 use cases lõi trong giới hạn đã ghi; sản phẩm cuối hoàn thành 27 use cases. Hoạt động nghiên cứu RES-01–RES-04 thực hiện riêng và không tạo actor hoặc nhóm quyền người dùng LMS.
 
-Các lựa chọn kỹ thuật còn cần chốt gồm model/retrieval, OCR backend và chuẩn vị trí nguồn, cổng thanh toán/đối soát, nơi phục vụ video và inference, thời hạn lưu dữ liệu, rubric/evaluator. Căn cứ và mốc chốt được theo dõi tại mục 14.2 của [SRS](../SRS.md); thay đổi chức năng phải cập nhật đồng thời SRS, yêu cầu và MVP.
+Các lựa chọn kỹ thuật còn cần chốt gồm model/retrieval, OCR backend và chuẩn vị trí nguồn, nơi phục vụ video và inference, thời hạn lưu dữ liệu, rubric/evaluator. Căn cứ và mốc chốt được theo dõi tại mục 14.2 của [SRS](../SRS.md); thay đổi chức năng phải cập nhật đồng thời SRS, yêu cầu và MVP.
 
 
 ### Cập nhật phạm vi Bài tập ngày 17/10/2026

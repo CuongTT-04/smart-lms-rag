@@ -30,6 +30,11 @@ export function getCourse(courseId, signal) {
   return apiRequest(`/courses/${courseId}/`, { signal })
 }
 
+export const getStudentDashboard = signal => apiRequest('/courses/dashboard/', { signal })
+export const rememberStudySession = (sessionId, signal) => apiRequest('/courses/dashboard/visit/', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sessionId }), signal,
+})
+
 export function createCourse(values) {
   return writeRequest('/courses/', 'POST', values)
 }

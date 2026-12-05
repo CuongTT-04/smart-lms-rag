@@ -67,10 +67,10 @@ export default function HeaderProfile({ user, onAccount }) {
       <div className="header-profile-body">
         {user.email && <p className="header-profile-contact"><Mail size={15} aria-hidden="true" /><span>{user.email}</span></p>}
         {user.phone && <p className="header-profile-contact"><Phone size={15} aria-hidden="true" /><span>{user.phone}</span></p>}
-        <dl className="header-profile-details">
+        {(teacher || user.role === 'STUDENT') && <dl className="header-profile-details">
           {teacher ? <><div><dt>Giới thiệu</dt><dd>{user.teacher_profile?.bio || 'Chưa cập nhật'}</dd></div><div><dt>Chuyên môn</dt><dd>{user.teacher_profile?.specialization || 'Chưa cập nhật'}</dd></div></>
             : <div><dt>Mục tiêu học tập</dt><dd>{user.student_profile?.learning_goal || 'Chưa cập nhật'}</dd></div>}
-        </dl>
+        </dl>}
       </div>
       <button ref={accountButton} className="header-profile-manage" type="button" onClick={manage}><CircleUserRound size={18} aria-hidden="true" /><span>Quản lý tài khoản</span><ArrowRight size={16} aria-hidden="true" /></button>
     </section>}

@@ -64,4 +64,11 @@ describe('header profile dropdown', () => {
     expect(screen.getByText('Chưa cập nhật')).toBeVisible()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
   })
+
+  it('does not show student learning goal field for admin accounts', () => {
+    render(<HeaderProfile user={{ username: 'admin', full_name: 'Quản trị viên', role: 'ADMIN', email: 'admin@example.com' }} onAccount={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Xem hồ sơ của bạn' }))
+    expect(screen.getByRole('region', { name: 'Hồ sơ quản trị viên' })).toBeVisible()
+    expect(screen.queryByText('Mục tiêu học tập')).not.toBeInTheDocument()
+  })
 })

@@ -62,7 +62,7 @@ class PolicyUpdateSerializer(StrictRequestSerializer):
 class PolicySerializer(serializers.ModelSerializer):
     class Meta:
         model = AccessPolicy
-        fields = ("id", "visibility", "access_type", "price", "require_class_code", "require_approval", "created_at", "updated_at")
+        fields = ("id", "visibility", "require_class_code", "require_approval", "created_at", "updated_at")
         read_only_fields = fields
 
 

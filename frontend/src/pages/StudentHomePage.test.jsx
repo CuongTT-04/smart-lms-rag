@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import StudentHomePage from './StudentHomePage'
-import { getCourse, listAllCourses, listMyCourseClassrooms, listMyEnrollments, listMyJoinRequests, listClassroomSessions, listClassroomAnnouncements } from '../services/course.service'
+import { getCourse, getStudentDashboard, listAllCourses, listMyCourseClassrooms, listMyEnrollments, listMyJoinRequests, listClassroomSessions, listClassroomAnnouncements } from '../services/course.service'
 
 vi.mock('../services/course.service', async (importOriginal) => ({
-  ...await importOriginal(), getCourse: vi.fn(), listAllCourses: vi.fn(), listMyCourseClassrooms: vi.fn(), listMyEnrollments: vi.fn(), listMyJoinRequests: vi.fn(), listClassroomSessions: vi.fn(), listClassroomAnnouncements: vi.fn(),
+  ...await importOriginal(), getCourse: vi.fn(), getStudentDashboard: vi.fn(), listAllCourses: vi.fn(), listMyCourseClassrooms: vi.fn(), listMyEnrollments: vi.fn(), listMyJoinRequests: vi.fn(), listClassroomSessions: vi.fn(), listClassroomAnnouncements: vi.fn(),
 }))
 
 const student = { id: 'student-1', username: 'student_a', full_name: 'Nguyễn Minh Anh', email: 'student@example.com', role: 'STUDENT', status: 'ACTIVE' }
@@ -43,13 +43,14 @@ describe('student home', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     listAllCourses.mockResolvedValue([course])
     getCourse.mockResolvedValue(course)
+    getStudentDashboard.mockResolvedValue({ stats: { active_classes: 1, tasks: 0, due_soon: 0, new_results: 0 }, classrooms: [], tasks: [], results: [], study_options: [], continue_learning: null })
   })
 
   it('shows enrolled courses in the student overview', async () => {
     render(<StudentHomePage user={student} onLogout={vi.fn()} />)
     expect(await screen.findByRole('heading', { name: 'Chào Nguyễn Minh Anh!' })).toBeVisible()
     expect(screen.getByText('Lập trình Python căn bản')).toBeVisible()
-    expect(screen.getByText('Khóa học của tôi', { selector: '.student-stat-card span' }).previousSibling).toHaveTextContent('1')
+    await waitFor(() => expect(screen.getByText('Lớp đang học', { selector: '.student-stat-card span' }).previousSibling).toHaveTextContent('1'))
   })
 
   it('opens account management from the header dropdown', async () => {
@@ -137,5 +138,18 @@ describe('student home', () => {
     resolveDetail(course)
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Lớp học của tôi' })).not.toBeInTheDocument())
     expect(screen.getByRole('heading', { name: 'Khóa học của tôi' })).toBeVisible()
+  })
+  it('cancels a pending dashboard deep link when the student switches to their account', async () => {
+    let finish
+    getStudentDashboard.mockResolvedValue({ stats: {}, classrooms: [], tasks: [], results: [], study_options: [],
+      continue_learning: { title: 'CPU', last_opened_at: '2026-12-05T00:00:00Z', target: { course_id: 'course-1', classroom_id: 'room-1', session_id: 's1' } } })
+    getCourse.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    render(<StudentHomePage user={student} onLogout={vi.fn()} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Tiếp tục học', exact: true }))
+    const signal = getCourse.mock.calls[0][1]
+    await userEvent.click(screen.getByRole('button', { name: 'Tài khoản', exact: true }))
+    expect(signal.aborted).toBe(true)
+    await act(async () => finish(course))
+    expect(screen.getByRole('heading', { name: 'Tài khoản của bạn' })).toBeVisible()
   })
 })

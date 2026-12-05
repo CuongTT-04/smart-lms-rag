@@ -52,7 +52,6 @@ LOCAL_APPS = [
     "apps.learning",
     "apps.assessments",
     "apps.ai",
-    "apps.payments",
     "apps.operations",
     "apps.notifications",
 ]
@@ -122,6 +121,7 @@ LOGIN_ACCOUNT_WINDOW_SECONDS = int(os.getenv("LOGIN_ACCOUNT_WINDOW_SECONDS", "90
 LOGIN_MAX_ATTEMPTS_PER_IP = int(os.getenv("LOGIN_MAX_ATTEMPTS_PER_IP", "30"))
 LOGIN_IP_WINDOW_SECONDS = int(os.getenv("LOGIN_IP_WINDOW_SECONDS", "60"))
 RATE_LIMIT_REDIS_URL = os.getenv("RATE_LIMIT_REDIS_URL", "")
+RATE_LIMIT_TRUSTED_PROXY_COUNT = int(os.getenv("RATE_LIMIT_TRUSTED_PROXY_COUNT", "0"))
 EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
