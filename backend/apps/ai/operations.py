@@ -166,6 +166,29 @@ def gateway_health():
         return dict(status='UNAVAILABLE', code='GENERATION_UNAVAILABLE')
 
 
+def ai_availability():
+    """Return content-free AI readiness state without loading embeddings or models."""
+    generator_path = str(setting('AI_GENERATOR') or '').strip()
+    config_path = str(setting('AI_GENERATION_CONFIG') or '').strip()
+    if not generator_path or not config_path:
+        return dict(available=False, status='UNCONFIGURED')
+    if generator_path in {'apps.ai.backend_inference.generate_answer', 'apps.ai.remote.generate_answer'} or setting('AI_INFERENCE_URL'):
+        health = gateway_health()
+        status = health.get('status', 'UNAVAILABLE')
+        result = dict(available=(status == 'READY'), status=status)
+        if 'code' in health:
+            result['code'] = health['code']
+        return result
+    try:
+        from django.utils.module_loading import import_string
+        generate = import_string(generator_path)
+        config = json.loads(Path(config_path).read_text(encoding='utf-8'))
+        ready = callable(generate) and bool(config.get('model')) and bool(config.get('prompt_version'))
+    except Exception:
+        return dict(available=False, status='UNAVAILABLE', code='GENERATION_UNAVAILABLE')
+    return dict(available=ready, status='READY' if ready else 'UNAVAILABLE')
+
+
 def operations_snapshot():
     now = timezone.now()
     events = GenerationEvent.objects.filter(created_at__gte=now-timedelta(hours=24))

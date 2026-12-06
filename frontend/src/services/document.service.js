@@ -59,7 +59,9 @@ export function materialPdf(documentId,download=false,signal,versionId,expectedV
   if (expectedVersionId) params.set('expected_version_id',expectedVersionId)
   const query = params.size ? `?${params}` : ''
   return apiRequest(`/documents/${documentId}/${download ? 'download' : 'view'}/${query}`,{
-    responseType:'blob',headers:{Accept:'application/pdf, application/json'},signal,
+    responseType: download ? 'material' : 'blob',
+    headers: { Accept: download ? '*/*' : 'application/pdf, application/json' },
+    signal,
   })
 }
 

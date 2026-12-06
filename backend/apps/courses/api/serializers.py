@@ -28,6 +28,7 @@ class CourseCreateSerializer(serializers.Serializer):
 
 class CourseUpdateSerializer(CourseCreateSerializer):
     status = serializers.ChoiceField(choices=Course.Status.choices)
+    visibility = serializers.ChoiceField(choices=AccessPolicy.Visibility.choices, required=False)
 
 
 class CourseMemberSerializer(serializers.ModelSerializer):
@@ -92,6 +93,10 @@ class JoinByCodeSerializer(StrictRequestSerializer):
     message = serializers.CharField(max_length=2000, allow_blank=True, default="")
 
 
+class PublicJoinSerializer(StrictRequestSerializer):
+    message = serializers.CharField(max_length=2000, allow_blank=True, default="")
+
+
 class ReviewRequestSerializer(StrictRequestSerializer):
     decision = serializers.ChoiceField(choices=["approve", "reject"])
     review_note = serializers.CharField(max_length=2000, allow_blank=True, default="")
@@ -134,6 +139,7 @@ class ClassroomEnrollmentSerializer(EnrollmentSerializer):
 
 class CourseSerializer(serializers.ModelSerializer):
     my_classrooms = serializers.SerializerMethodField()
+    visibility = serializers.CharField(source='access_policy.visibility', read_only=True, default=AccessPolicy.Visibility.PRIVATE)
 
     @extend_schema_field(EnrollmentSerializer(many=True))
     def get_my_classrooms(self, course):
@@ -153,7 +159,7 @@ class CourseSerializer(serializers.ModelSerializer):
     class Meta:
         model = Course
         fields = (
-            "id", "title", "description", "status",
+            "id", "title", "description", "status", "visibility",
             "created_at", "updated_at", "published_at", "my_classrooms",
         )
         read_only_fields = fields

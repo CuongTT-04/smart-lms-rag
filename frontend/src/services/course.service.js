@@ -80,6 +80,7 @@ export const deleteClassroom = (id, classroomId) => writeRequest(`/courses/${id}
 export const listJoinRequests = (id, status = '', signal) => listAllEnrollmentRecords(`/courses/${id}/join-requests/${status ? `?status=${encodeURIComponent(status)}` : ''}`, signal)
 export const reviewJoinRequest = (id, requestId, values) => writeRequest(`/courses/${id}/join-requests/${requestId}/review/`, 'POST', values)
 export const joinClassroom = (values) => writeRequest('/courses/join/', 'POST', values)
+export const joinPublicClassroom = (courseId, classroomId, values = {}) => writeRequest(`/courses/public/${courseId}/classrooms/${classroomId}/join/`, 'POST', values)
 export const listMyJoinRequests = (signal) => listAllEnrollmentRecords('/courses/join-requests/mine/', signal)
 export const listMyEnrollments = (signal) => listAllEnrollmentRecords('/courses/enrollments/mine/', signal)
 export const cancelJoinRequest = (id) => writeRequest(`/courses/join-requests/${id}/cancel/`, 'POST', {})

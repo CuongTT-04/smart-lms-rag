@@ -9,6 +9,11 @@ vi.mock('../services/auth.service', async (importOriginal) => ({ ...await import
 describe('Vietnamese login form', () => {
   beforeEach(() => vi.mocked(login).mockReset())
 
+  it('provides a back link to the public landing page', () => {
+    render(<LoginPage onAuthenticated={vi.fn()} />)
+    expect(screen.getByRole('link', { name: 'Quay lại' })).toHaveAttribute('href', '/')
+  })
+
   it.each(['success', 'warning', 'info'])('preserves the explicit %s status type', (variant) => {
     render(<LoginPage initialNotice="Thông báo về phiên đăng nhập" initialNoticeVariant={variant} />)
     expect(screen.getByRole('status')).toHaveClass(`${variant}-banner`)

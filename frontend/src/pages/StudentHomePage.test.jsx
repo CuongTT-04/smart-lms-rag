@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import StudentHomePage from './StudentHomePage'
-import { getCourse, getStudentDashboard, listAllCourses, listMyCourseClassrooms, listMyEnrollments, listMyJoinRequests, listClassroomSessions, listClassroomAnnouncements } from '../services/course.service'
+import { getCourse, getStudentDashboard, joinPublicClassroom, listAllCourses, listMyCourseClassrooms, listMyEnrollments, listMyJoinRequests, listClassroomSessions, listClassroomAnnouncements } from '../services/course.service'
 
 vi.mock('../services/course.service', async (importOriginal) => ({
-  ...await importOriginal(), getCourse: vi.fn(), getStudentDashboard: vi.fn(), listAllCourses: vi.fn(), listMyCourseClassrooms: vi.fn(), listMyEnrollments: vi.fn(), listMyJoinRequests: vi.fn(), listClassroomSessions: vi.fn(), listClassroomAnnouncements: vi.fn(),
+  ...await importOriginal(), getCourse: vi.fn(), getStudentDashboard: vi.fn(), joinPublicClassroom: vi.fn(), listAllCourses: vi.fn(), listMyCourseClassrooms: vi.fn(), listMyEnrollments: vi.fn(), listMyJoinRequests: vi.fn(), listClassroomSessions: vi.fn(), listClassroomAnnouncements: vi.fn(),
 }))
 
 const student = { id: 'student-1', username: 'student_a', full_name: 'Nguyễn Minh Anh', email: 'student@example.com', role: 'STUDENT', status: 'ACTIVE' }
@@ -68,6 +68,83 @@ describe('student home', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Khóa học của tôi' }))
     await userEvent.type(screen.getByLabelText('Tìm khóa học'), 'Cơ sở dữ liệu')
     expect(screen.getByText('Không tìm thấy khóa học')).toBeVisible()
+  })
+
+  it('discovers public courses and joins an open public classroom from the discover tab', async () => {
+    listMyEnrollments.mockResolvedValueOnce([]).mockResolvedValueOnce([{
+      id: 'enr-new', course_id: 'pub-1', course_title: 'Cơ sở dữ liệu SQL', classroom_id: 'room-open', classroom_name: 'Lớp SQL K68', status: 'ACTIVE',
+    }])
+    listMyJoinRequests.mockResolvedValue([])
+    joinPublicClassroom.mockResolvedValue({
+      status: 'ENROLLED',
+      enrollment: { id: 'enr-new', course_id: 'pub-1', classroom_id: 'room-open', classroom_name: 'Lớp SQL K68', status: 'ACTIVE' },
+      join_request: null,
+    })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [{
+          id: 'pub-1',
+          title: 'Cơ sở dữ liệu SQL',
+          description: 'Tối ưu truy vấn PostgreSQL',
+          teacher_name: 'Giáo viên Demo 2',
+          open_classroom_count: 1,
+          has_approval_classroom: false,
+          public_classrooms: [{ id: 'room-open', name: 'Lớp SQL K68', require_approval: false, is_join_enabled: true }],
+        }],
+      }),
+    }))
+    render(<StudentHomePage user={student} onLogout={vi.fn()} />)
+    await screen.findByText('Lập trình Python căn bản')
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm khóa học', exact: true }))
+    expect(await screen.findByRole('heading', { name: 'Cơ sở dữ liệu SQL' })).toBeVisible()
+    expect(screen.getByText('Lớp SQL K68')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Tham gia ngay' }))
+    expect(joinPublicClassroom).toHaveBeenCalledWith('pub-1', 'room-open', {})
+    expect(await screen.findByText(/Bạn đã tham gia lớp "Lớp SQL K68" thành công/)).toBeVisible()
+    expect(await screen.findByRole('button', { name: /Mở lớp học/ })).toBeVisible()
+    vi.unstubAllGlobals()
+  })
+
+  it('collapses extra public classrooms and toggles expand/collapse smoothly', async () => {
+    listMyEnrollments.mockResolvedValue([])
+    listMyJoinRequests.mockResolvedValue([])
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [{
+          id: 'pub-many',
+          title: 'Giải tích ứng dụng',
+          description: 'Khóa có nhiều lớp công khai',
+          teacher_name: 'Giáo viên Demo 1',
+          open_classroom_count: 4,
+          has_approval_classroom: false,
+          public_classrooms: [
+            { id: 'r1', name: 'Lớp GT Nhóm 1', require_approval: false, is_join_enabled: true },
+            { id: 'r2', name: 'Lớp GT Nhóm 2', require_approval: false, is_join_enabled: true },
+            { id: 'r3', name: 'Lớp GT Nhóm 3', require_approval: false, is_join_enabled: true },
+            { id: 'r4', name: 'Lớp GT Nhóm 4', require_approval: false, is_join_enabled: true },
+          ],
+        }],
+      }),
+    }))
+    render(<StudentHomePage user={student} onLogout={vi.fn()} />)
+    await screen.findByText('Lập trình Python căn bản')
+    await userEvent.click(screen.getByRole('button', { name: 'Tìm khóa học', exact: true }))
+    expect(await screen.findByText('Lớp GT Nhóm 1')).toBeVisible()
+    const toggle = screen.getByRole('button', { name: 'Xem thêm 2 lớp khác' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Thu gọn danh sách lớp' })).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Thu gọn danh sách lớp' }))
+    expect(screen.getByRole('button', { name: 'Xem thêm 2 lớp khác' })).toHaveAttribute('aria-expanded', 'false')
+    vi.unstubAllGlobals()
   })
 
   it('opens course information through the detail endpoint', async () => {

@@ -215,7 +215,7 @@ Prefix `/api/courses/{course_id}/classrooms/{classroom_id}/sessions/{session_id}
 | POST `.../events/` | `{event_id, kind:TAB_HIDDEN|FULLSCREEN_EXIT}`; idempotent theo mã sự kiện, không tự phạt |
 | PATCH `.../grade/` | Giáo viên lưu `{score,feedback,published,moderation_note}`; thay đổi có audit |
 | GET `.../file/` | Tải riêng tư PDF/PNG/JPEG của chính học viên hoặc giáo viên |
-| POST `{id}/assistance/` | Ôn tập: gợi ý nhập tay + AI chưa cấu hình; Kiểm tra: 403 |
+| POST `{id}/assistance/` | Ôn tập: gợi ý giáo viên, trạng thái AI thực tế, payload chuẩn `/api/ai/chat/` và ủy quyền trực tiếp sang luồng gợi ý AI khi gửi `question`/`hint_action`; Kiểm tra hoặc học viên đang làm bài TEST: 403 |
 | GET `{id}/dashboard/?q=&status=` | Tổng hợp, biểu đồ, lịch sử mọi lượt; trạng thái NOT_SUBMITTED/PENDING/GRADED |
 | GET `{id}/export/?q=&status=` | XLSX cùng bộ lọc, không đưa chuỗi người dùng thành công thức |
 

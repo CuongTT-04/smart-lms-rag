@@ -1,11 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowUp, ArrowUpRight, History, MessageSquarePlus, X } from 'lucide-react'
-import { listConversations, createConversation, getConversation, sendChat, chatErrorMessage } from '../../services/ai.service'
+import { AlertTriangle, ArrowUp, ArrowUpRight, History, LoaderCircle, MessageSquarePlus, Trash2, X } from 'lucide-react'
+import { listConversations, createConversation, getConversation, deleteConversation, sendChat, chatErrorMessage } from '../../services/ai.service'
 import ChatAnswer from './ChatAnswer'
 import ChatUserMessage from './ChatUserMessage'
 import DocumentSummary from './DocumentSummary'
 import AssistantSelectors from './AssistantSelectors'
+import TopToastViewport from '../TopToastViewport'
+import { pushTopToast } from '../../utils/topToast'
+import { useOverlayLayer } from '../../utils/overlayManager'
 
 function restoreTurns(rows) {
   return rows.map(row => ({ id: row.id, position: row.position, question: row.question, createdAt: row.created_at,
@@ -39,6 +42,11 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   const [nextCursor, setNextCursor] = useState(null)
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deletePending, setDeletePending] = useState(false)
+  const deleteBackdropRef = useRef(null)
+  const deleteDialogRef = useRef(null)
+  const deleteLock = useRef(false)
   const initialized = useRef(false)
   const generation = useRef(0)
   const active = useRef(null)
@@ -79,8 +87,17 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     return () => clearTimeout(timer)
   }, [historyClosing])
 
+  useOverlayLayer({
+    active: Boolean(deleteTarget),
+    elementRef: deleteBackdropRef,
+    trapRef: deleteDialogRef,
+    lockScroll: true,
+    onEscape: () => { if (!deleteLock.current) setDeleteTarget(null) },
+    initialFocusSelector: 'button',
+  })
+
   useEffect(() => {
-    if (!historyOpen || !visible) return
+    if (!historyOpen || !visible || deleteTarget) return
     const outside = event => {
       if (!historyAnchor.current?.contains(event.target)) { setHistoryClosing(true); setHistoryOpen(false) }
     }
@@ -92,7 +109,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
-  }, [historyOpen, visible])
+  }, [historyOpen, visible, deleteTarget])
 
   useEffect(() => () => { active.current?.abort(); olderRequest.current?.abort(); historyRequest.current?.abort() }, [])
   useEffect(() => {
@@ -253,6 +270,37 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     } finally { if (valid()) { sending.current = false; setBusy(false) } }
   }
 
+  async function confirmDeleteConversation() {
+    if (!deleteTarget || deleteLock.current) return
+    deleteLock.current = true
+    setDeletePending(true)
+    const target = deleteTarget
+    try {
+      await deleteConversation(target.id)
+      setSessions(previous => previous.filter(item => item.id !== target.id))
+      if (currentConversation.current === target.id) {
+        active.current?.abort()
+        olderRequest.current?.abort()
+        generation.current += 1
+        currentConversation.current = null
+        sending.current = false
+        setConversation(null)
+        setTurns([])
+        setOlderBefore(null)
+        setLoadError('')
+        setBusy(false)
+      }
+      setDeleteTarget(null)
+      pushTopToast({ variant: 'success', message: 'Đã xóa phiên chat thành công.' })
+    } catch (error) {
+      setDeleteTarget(null)
+      pushTopToast({ variant: 'error', message: chatErrorMessage(error) || 'Không thể xóa phiên chat. Vui lòng thử lại.' })
+    } finally {
+      deleteLock.current = false
+      setDeletePending(false)
+    }
+  }
+
   function resizeInput() {
     if (input.current) { input.current.style.height = 'auto'; input.current.style.height = `${Math.min(120, Math.max(24, input.current.scrollHeight - 8))}px` }
   }
@@ -265,12 +313,70 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
       {historyLoading && <p role="status">Đang tải lịch sử…</p>}
       {historyError && <p role="alert">{historyError}</p>}
       {!historyLoading && !sessions.length && !historyError && <p>Chưa có phiên chat nào.</p>}
-      <div className="ai-chat-session-list">{sessions.map(item => <button key={item.id} type="button" title={item.title} aria-label={`Mở phiên ${item.title}`} aria-current={conversation?.id === item.id ? 'true' : undefined} onClick={() => selectConversation(item.id)}>
-        <span>{item.title}</span>{item.updated_at && <small>{new Date(item.updated_at).toLocaleString('vi-VN')}</small>}
-      </button>)}</div>
+      <div className="ai-chat-session-list">{sessions.map(item => <div key={item.id} className={`ai-chat-session-row${conversation?.id === item.id ? ' is-current' : ''}`}>
+        <button className="ai-chat-session-select" type="button" title={item.title} aria-label={`Mở phiên ${item.title}`} aria-current={conversation?.id === item.id ? 'true' : undefined} onClick={() => selectConversation(item.id)}>
+          <span>{item.title}</span>{item.updated_at && <small>{new Date(item.updated_at).toLocaleString('vi-VN')}</small>}
+        </button>
+        <button
+          className="ai-chat-session-delete"
+          type="button"
+          title="Xóa phiên chat"
+          aria-label={`Xóa phiên ${item.title}`}
+          disabled={deletePending}
+          onClick={() => setDeleteTarget(item)}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+        </button>
+      </div>)}</div>
       {nextCursor && <button className="ai-chat-retry" type="button" disabled={historyLoading} onClick={moreHistory}>Xem thêm phiên</button>}
       </div>
     </section>
+
+  const deleteConfirmDialog = deleteTarget && createPortal(
+    <div
+      className="ai-delete-backdrop"
+      ref={deleteBackdropRef}
+      onClick={event => { if (event.target === event.currentTarget && !deletePending) setDeleteTarget(null) }}
+    >
+      <section
+        className="ai-delete-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-delete-dialog-title"
+        ref={deleteDialogRef}
+      >
+        <div className="ai-delete-dialog-head">
+          <span className="ai-delete-dialog-icon" aria-hidden="true"><AlertTriangle size={22} /></span>
+          <div>
+            <h2 id="ai-delete-dialog-title">Xác nhận xóa phiên chat</h2>
+            <p className="ai-delete-dialog-warning">
+              Hành động này không thể hoàn tác. Toàn bộ lịch sử câu hỏi và câu trả lời trong phiên <strong>“{deleteTarget.title}”</strong> sẽ bị xóa vĩnh viễn.
+            </p>
+          </div>
+        </div>
+        <div className="ai-delete-dialog-actions">
+          <button
+            type="button"
+            className="outline-button"
+            disabled={deletePending}
+            onClick={() => setDeleteTarget(null)}
+          >
+            Hủy
+          </button>
+          <button
+            type="button"
+            className="ai-delete-confirm-button"
+            disabled={deletePending}
+            onClick={confirmDeleteConversation}
+          >
+            {deletePending ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <Trash2 size={15} aria-hidden="true" />}
+            {deletePending ? 'Đang xóa…' : 'Có, xóa phiên'}
+          </button>
+        </div>
+      </section>
+    </div>,
+    document.body,
+  )
 
   const toolbar = <div className="ai-chat-toolbar" role="group" aria-label="Thao tác hội thoại">
     <button className="ai-chat-tool" type="button" aria-label="Chat mới" title="Chat mới" onClick={newChat}><MessageSquarePlus size={18} /></button>
@@ -324,5 +430,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     </form>
     </>}
     <p className="ai-chat-disclaimer">Ayo có thể sai - Hãy đối chiếu với học liệu</p>
+    {deleteConfirmDialog}
+    <TopToastViewport />
   </div>
 }

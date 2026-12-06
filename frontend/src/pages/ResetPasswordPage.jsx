@@ -69,7 +69,7 @@ export default function ResetPasswordPage() {
     {done ? <div className="auth-result" role="status">
       <CheckCircle2 size={40} aria-hidden="true" /><h2>Đổi mật khẩu thành công</h2>
       <p>Bạn có thể đăng nhập bằng mật khẩu mới. Các phiên đăng nhập cũ đã được vô hiệu hóa.</p>
-      <a className="primary-button" href="/">Đăng nhập ngay<ArrowRight size={19} aria-hidden="true" /></a>
+      <a className="primary-button" href="/login">Đăng nhập ngay<ArrowRight size={19} aria-hidden="true" /></a>
     </div> : invalidLink ? <div className="auth-result invalid-link" role="alert">
       <ShieldCheck size={40} aria-hidden="true" /><h2>Yêu cầu một liên kết mới</h2>
       <p>Liên kết không hợp lệ, đã hết hạn hoặc đã được sử dụng.</p>

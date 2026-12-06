@@ -48,6 +48,19 @@ describe('registration and password recovery', () => {
     expect(registerAccount).not.toHaveBeenCalled()
   })
 
+  it.each([['STUDENT', 'Học viên'], ['TEACHER', 'Giáo viên']])('preselects the %s registration link from landing', (role, label) => {
+    window.history.replaceState(null, '', `/register?role=${role}`)
+    render(<RegisterPage />)
+    expect(screen.getByRole('radio', { name: label })).toBeChecked()
+  })
+
+  it('does not accept an admin role from a registration URL', () => {
+    window.history.replaceState(null, '', '/register?role=ADMIN')
+    render(<RegisterPage />)
+    expect(screen.getByRole('radio', { name: 'Học viên' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Giáo viên' })).not.toBeChecked()
+  })
+
   it.each([['Học viên', 'STUDENT'], ['Giáo viên', 'TEACHER']])('registers a %s without extra profile data or automatic login', async (label, role) => {
     registerAccount.mockResolvedValueOnce({ role })
     render(<RegisterPage />)
@@ -64,7 +77,7 @@ describe('registration and password recovery', () => {
       role, password: 'Ohayo-Secure-839!', password_confirm: 'Ohayo-Secure-839!',
       ...(role === 'TEACHER' ? { institution_other_name: 'Trường tự khai' } : {}),
     })
-    expect(screen.getByRole('link', { name: 'Đăng nhập ngay' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Đăng nhập ngay' })).toHaveAttribute('href', '/login')
   })
 
   it('maps backend duplicate fields and allows retry', async () => {

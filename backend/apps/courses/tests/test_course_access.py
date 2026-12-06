@@ -125,7 +125,7 @@ class CourseAccessAPITests(TestCase):
         self.assertEqual(response.json()["id"], str(self.published.pk))
         self.assertEqual(
             set(response.json()),
-            {"id", "title", "description", "status", "created_at", "updated_at", "published_at", "my_classrooms"},
+            {"id", "title", "description", "status", "visibility", "created_at", "updated_at", "published_at", "my_classrooms"},
         )
         self.assertEqual(response.json()["my_classrooms"], [])
         for course in (self.draft, self.archived, self.outside, self.co_taught):

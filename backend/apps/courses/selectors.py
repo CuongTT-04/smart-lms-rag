@@ -18,7 +18,7 @@ def with_student_classrooms(courses, user):
 
 
 def get_course(*, course_id, user=None):
-    return with_student_classrooms(Course.objects.filter(pk=course_id), user).first()
+    return with_student_classrooms(Course.objects.select_related('access_policy').filter(pk=course_id), user).first()
 
 
 def list_course_members(*, course):
@@ -32,7 +32,7 @@ def list_course_members(*, course):
 def list_accessible_courses(*, user):
     if not user.is_authenticated or not user.is_active:
         return Course.objects.none()
-    courses = Course.objects.filter(
+    courses = Course.objects.select_related('access_policy').filter(
         memberships__user=user,
         memberships__status=CourseMember.Status.ACTIVE,
         memberships__role__in=(

@@ -95,3 +95,22 @@ class GradeInput(StrictRequestSerializer):
     feedback = serializers.CharField(max_length=5000, allow_blank=True, required=False)
     published = serializers.BooleanField(required=False)
     moderation_note = serializers.CharField(max_length=5000, allow_blank=True, required=False)
+
+
+class AssessmentAssistanceInput(StrictRequestSerializer):
+    question_id = serializers.RegexField(r'^[a-zA-Z0-9_-]{1,64}$', required=False, allow_null=True, allow_blank=True)
+    question = serializers.CharField(max_length=8000, trim_whitespace=True, required=False, allow_blank=True)
+    hint_action = serializers.ChoiceField(choices=['initial', 'explain_task', 'next_step', 'practice'], required=False)
+    previous_hint_id = serializers.UUIDField(required=False)
+    document_ids = serializers.ListField(child=serializers.UUIDField(), required=False, allow_null=True, max_length=100)
+
+    def validate(self, data):
+        if data.get('question_id') == '':
+            data.pop('question_id', None)
+        if data.get('question') == '':
+            data.pop('question', None)
+        if data.get('hint_action') in ('next_step', 'practice') and not data.get('previous_hint_id'):
+            raise serializers.ValidationError('Cần lượt gợi ý trước để tiếp tục.')
+        if data.get('previous_hint_id') and not data.get('hint_action'):
+            raise serializers.ValidationError('Cần thao tác gợi ý khi tiếp tục lượt trước.')
+        return data

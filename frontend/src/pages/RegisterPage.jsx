@@ -5,9 +5,15 @@ import AuthField from '../components/AuthField'
 import InstitutionCombobox from '../components/InstitutionCombobox'
 import { passwordError, PASSWORD_REQUIREMENTS } from '../utils/password'
 import { registerAccount, accountFieldErrors, accountErrorMessage } from '../services/auth.service'
+import { safePublicNext } from '../services/publicCourse.service'
 
 export default function RegisterPage() {
-  const [values, setValues] = useState({ full_name: '', username: '', email: '', password: '', password_confirm: '', role: '' })
+  const [values, setValues] = useState(() => {
+    const role = new URLSearchParams(window.location.search).get('role')
+    return { full_name: '', username: '', email: '', password: '', password_confirm: '', role: ['STUDENT', 'TEACHER'].includes(role) ? role : '' }
+  })
+  const nextPath = safePublicNext(new URLSearchParams(window.location.search).get('next'))
+  const loginHref = nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'
   const [fields, setFields] = useState({})
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -76,7 +82,7 @@ export default function RegisterPage() {
       <CheckCircle2 size={40} aria-hidden="true" />
       <h2>Đăng ký thành công</h2>
       <p>{created.role === 'TEACHER' ? 'Tài khoản giáo viên đã được tạo. Hãy đăng nhập để xác minh email và theo dõi trạng thái xét duyệt giảng dạy.' : 'Tài khoản học viên của bạn đã sẵn sàng. Hãy đăng nhập để bắt đầu.'}</p>
-      <a className="primary-button" href="/">Đăng nhập ngay<ArrowRight size={19} aria-hidden="true" /></a>
+      <a className="primary-button" href={loginHref}>Đăng nhập ngay<ArrowRight size={19} aria-hidden="true" /></a>
     </div> : <>
       <form ref={form} className="login-form register-form" onSubmit={submit} noValidate aria-busy={pending}>
         <fieldset className="role-selector" disabled={pending} aria-describedby={fields.role ? 'role-error' : undefined}>
@@ -108,7 +114,7 @@ export default function RegisterPage() {
         {error && <div className="error-banner" role="alert"><AlertCircle size={18} aria-hidden="true" /><span>{error}</span></div>}
         <button className="primary-button" disabled={pending} type="submit">{pending ? 'Đang tạo tài khoản' : 'Đăng ký'}{pending ? <LoaderCircle className="spin" size={19} aria-hidden="true" /> : <ArrowRight size={19} aria-hidden="true" />}</button>
       </form>
-      <div className="login-help"><span>Đã có tài khoản?</span><a href="/">Đăng nhập</a></div>
+      <div className="login-help"><span>Đã có tài khoản?</span><a href="/login">Đăng nhập</a></div>
     </>}
   </AuthLayout>
 }

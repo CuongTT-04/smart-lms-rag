@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { AlertCircle, ArrowRight, Check, Info, Eye, EyeOff, LockKeyhole, LoaderCircle, Sun, UserRound } from 'lucide-react'
+import { AlertCircle, ArrowRight, Check, ChevronLeft, Info, Eye, EyeOff, LockKeyhole, LoaderCircle, Sun, UserRound } from 'lucide-react'
 import { login, authErrorMessage } from '../services/auth.service'
 
 export default function LoginPage({ onAuthenticated, initialError = '', initialNotice = '', initialNoticeVariant = 'info' }) {
@@ -40,10 +40,11 @@ export default function LoginPage({ onAuthenticated, initialError = '', initialN
 
   return (
     <main className="login-shell">
+      <a className="login-back-link" href="/"><ChevronLeft size={17} aria-hidden="true" />Quay lại</a>
       <img className="library-backdrop" src="/ohayo-library.png" alt="" fetchPriority="high" />
       <div className="login-surface">
         <header className="login-header">
-          <a className="wordmark" href="/" aria-label="OHAYO, trang đăng nhập"><Sun size={31} className="brand-sun" aria-hidden="true" />OHAYO<span className="brand-period">.</span></a>
+          <a className="wordmark" href="/" aria-label="OHAYO, trang chủ"><Sun size={31} className="brand-sun" aria-hidden="true" />OHAYO<span className="brand-period">.</span></a>
           <span className="header-caption">Hệ thống quản lý học tập thông minh</span>
         </header>
         <section className="login-content" aria-labelledby="login-title">

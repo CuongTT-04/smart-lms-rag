@@ -16,6 +16,7 @@ vi.mock('../services/ai.service',()=>({sendChat:vi.fn(),chatErrorMessage:()=>'',
   listConversations:vi.fn(async()=>({results:[],next_cursor:null})),
   createConversation:vi.fn(async()=>({id:'document-conversation'})),
   getConversation:vi.fn(async()=>({id:'document-conversation',turns:[],next_before:null})),
+  deleteConversation:vi.fn(async()=>null),
 }))
 it('aborts the previous exercise hint when another assessment is selected', async()=>{
   sendChat.mockImplementation(()=>new Promise(()=>{}))

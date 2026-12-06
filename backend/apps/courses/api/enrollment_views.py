@@ -8,12 +8,12 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 
-from apps.courses.enrollment_services import active_student, cancel_request, join_by_code, review_request, save_classroom, save_policy, withdraw_classroom_enrollment, remove_classroom
+from apps.courses.enrollment_services import active_student, cancel_request, join_by_code, join_public_classroom, review_request, save_classroom, save_policy, withdraw_classroom_enrollment, remove_classroom
 from apps.courses.models import AccessPolicy, Classroom, Enrollment, JoinRequest
 from apps.courses.permissions import CanViewCourse
 from apps.courses.selectors import get_course
 from common.schema import ENROLLMENT_BAD_REQUEST as UPDATE_BAD_REQUEST, FORBIDDEN, NOT_FOUND, DetailSerializer, UNAUTHORIZED
-from .serializers import ClassroomEnrollmentSerializer, ClassroomInputSerializer, ClassroomSerializer, EmptyRequestSerializer, EnrollmentSerializer, JoinByCodeSerializer, JoinRequestSerializer, JoinResultSerializer, PolicySerializer, PolicyUpdateSerializer, ReviewRequestSerializer
+from .serializers import ClassroomEnrollmentSerializer, ClassroomInputSerializer, ClassroomSerializer, EmptyRequestSerializer, EnrollmentSerializer, JoinByCodeSerializer, JoinRequestSerializer, JoinResultSerializer, PolicySerializer, PolicyUpdateSerializer, PublicJoinSerializer, ReviewRequestSerializer
 from .views import CourseManagementView
 
 
@@ -143,6 +143,39 @@ class JoinByCodeView(StudentEnrollmentView):
         serializer.is_valid(raise_exception=True)
         result, record, created = service(join_by_code, actor=request.user, **serializer.validated_data)
         return Response({"status": result, "enrollment": EnrollmentSerializer(record).data if result == "ENROLLED" else None, "join_request": JoinRequestSerializer(record).data if result == "PENDING" else None}, status=201 if created else 200)
+
+
+class PublicClassroomJoinView(StudentEnrollmentView):
+    serializer_class = PublicJoinSerializer
+    throttle_classes = [JoinCodeThrottle]
+
+    @extend_schema(
+        operation_id="public_classrooms_join", tags=["Enrollment"],
+        summary='Học viên tham gia lớp công khai',
+        description=(
+            'Học viên tham gia trực tiếp lớp công khai đang mở đăng ký (không cần mã lớp) hoặc gửi yêu cầu xét duyệt nếu lớp bật yêu cầu duyệt.'
+        ),
+        examples=[OpenApiExample("Tham gia lớp công khai", value={"message": "Em muốn tham gia lớp học."}, request_only=True)],
+        responses={200: JoinResultSerializer, 201: JoinResultSerializer, 400: UPDATE_BAD_REQUEST, 401: UNAUTHORIZED, 403: FORBIDDEN, 404: NOT_FOUND, 429: DetailSerializer},
+    )
+    def post(self, request, course_id, classroom_id):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result, record, created = service(
+            join_public_classroom,
+            actor=request.user,
+            course_id=course_id,
+            classroom_id=classroom_id,
+            **serializer.validated_data,
+        )
+        return Response(
+            {
+                "status": result,
+                "enrollment": EnrollmentSerializer(record).data if result == "ENROLLED" else None,
+                "join_request": JoinRequestSerializer(record).data if result == "PENDING" else None,
+            },
+            status=201 if created else 200,
+        )
 
 
 class MyJoinRequestsView(StudentEnrollmentView):

@@ -31,7 +31,7 @@ export default function VerifyEmailPage() {
       {state.error && <div className="error-banner" role="alert">{state.error}</div>}
       {!state.done && valid && <button type="button" className="primary-button" disabled={state.busy} onClick={confirm}>{state.busy ? 'Đang xác minh…' : 'Xác minh email'}</button>}
       {state.done && <p role="status">Xác minh email thành công.</p>}
-      <a href="/" className={state.done ? 'primary-button' : 'text-button'}>Đăng nhập<ArrowRight size={18} aria-hidden="true" /></a>
+      <a href="/login" className={state.done ? 'primary-button' : 'text-button'}>Đăng nhập<ArrowRight size={18} aria-hidden="true" /></a>
     </div>
   </AuthLayout>
 }

@@ -31,18 +31,24 @@ def update_course(*, actor, course, changes):
     course = Course.objects.select_for_update().get(pk=course.pk)
     if not can_manage_course(actor, course):
         raise PermissionDenied("You cannot manage this course.")
-    unexpected = set(changes) - {"title", "description", "status"}
+    unexpected = set(changes) - {"title", "description", "status", "visibility"}
     if unexpected:
         raise ValidationError({field: "This field cannot be updated." for field in unexpected})
     if not changes:
         raise ValidationError("Provide at least one field to update.")
 
     for field, value in changes.items():
-        setattr(course, field, value)
+        if field != 'visibility':
+            setattr(course, field, value)
     if course.status == Course.Status.PUBLISHED and course.published_at is None:
         course.published_at = timezone.now()
     course.full_clean()
     course.save()
+    if 'visibility' in changes:
+        policy, _ = AccessPolicy.objects.get_or_create(course=course)
+        policy.visibility = changes['visibility']
+        policy.full_clean()
+        policy.save(update_fields=['visibility', 'updated_at'])
     return course
 
 

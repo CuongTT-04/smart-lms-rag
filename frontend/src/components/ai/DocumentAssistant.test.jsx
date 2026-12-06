@@ -2,11 +2,12 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, it, vi } from 'vitest'
 import SessionAssistant from './SessionAssistant'
-import { listConversations, createConversation, getConversation, sendChat, sendChatFeedback, advanceSummaryTask, getSummaryTask } from '../../services/ai.service'
+import { listConversations, createConversation, getConversation, deleteConversation, sendChat, sendChatFeedback, advanceSummaryTask, getSummaryTask } from '../../services/ai.service'
+import { clearTopToasts } from '../../utils/topToast'
 import { documentStatus } from '../../services/document.service'
 
 vi.mock('../../services/ai.service', () => ({ listConversations: vi.fn(), createConversation: vi.fn(),
-  getConversation: vi.fn(), sendChat: vi.fn(), sendChatFeedback: vi.fn(), advanceSummaryTask: vi.fn(), getSummaryTask: vi.fn(), chatErrorMessage: () => 'Không thể tải hội thoại.' }))
+  getConversation: vi.fn(), deleteConversation: vi.fn(), sendChat: vi.fn(), sendChatFeedback: vi.fn(), advanceSummaryTask: vi.fn(), getSummaryTask: vi.fn(), chatErrorMessage: () => 'Không thể tải hội thoại.' }))
 vi.mock('../../services/document.service', () => ({ documentStatus: vi.fn() }))
 const scope = { course_id: 'course', classroom_id: 'room', session_id: 'lesson' }
 const result = { request_id: 'answer', conversation_id: 'conv', turn_id: 'turn', status: 'ANSWERED', answer: 'Đáp án đã lưu [1]',
@@ -19,6 +20,8 @@ beforeEach(() => {
   vi.stubGlobal('crypto', { randomUUID: vi.fn(() => 'message-uuid') })
   listConversations.mockReset(); listConversations.mockResolvedValue({ results: [], next_cursor: null })
   getConversation.mockReset(); getConversation.mockResolvedValue(detail)
+  deleteConversation.mockReset(); deleteConversation.mockResolvedValue(null)
+  clearTopToasts()
   createConversation.mockReset(); createConversation.mockResolvedValue({ id: 'new-conv' })
   sendChat.mockReset(); sendChat.mockResolvedValue({ ...result, conversation_id: 'new-conv', turn_id: 'new-turn', request_id: 'new-answer' })
   sendChatFeedback.mockReset(); sendChatFeedback.mockImplementation(async (_id, rating) => ({ rating }))
@@ -297,4 +300,54 @@ it('defaults to course materials and supports explicit opt-in general knowledge 
   expect(createConversation).not.toHaveBeenCalled()
   expect(sendChat.mock.calls[0][0]).toEqual({ ...scope, model_profile: 'base_rag', question: 'O(n log n) là gì?', mode: 'general' })
   expect(screen.queryByText(/Nguồn học liệu/)).not.toBeInTheDocument()
+})
+
+it('deletes a chat session after confirmation dialog and shows a green floating top toast', async () => {
+  listConversations.mockResolvedValue({
+    results: [
+      { id: 'conv', title: 'ALU là gì?', updated_at: '2026-12-06T04:30:16Z' },
+      { id: 'conv-2', title: 'Thanh ghi là gì?', updated_at: '2026-12-05T20:25:22Z' },
+    ],
+    next_cursor: null,
+  })
+  render(<SessionAssistant scope={scope} documentId="doc" documentVersion="v" />)
+  expect(await screen.findByText(/Đáp án đã lưu/)).toBeVisible()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Lịch sử' }))
+  const trashButton = await screen.findByRole('button', { name: 'Xóa phiên ALU là gì?' })
+  await userEvent.click(trashButton)
+
+  expect(screen.getByRole('heading', { name: 'Xác nhận xóa phiên chat' })).toBeVisible()
+  expect(screen.getByText(/Hành động này không thể hoàn tác/)).toBeVisible()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+  expect(deleteConversation).not.toHaveBeenCalled()
+  expect(screen.queryByRole('heading', { name: 'Xác nhận xóa phiên chat' })).not.toBeInTheDocument()
+
+  await userEvent.click(screen.getByRole('button', { name: 'Xóa phiên ALU là gì?' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Có, xóa phiên' }))
+
+  await waitFor(() => expect(deleteConversation).toHaveBeenCalledWith('conv'))
+  expect(screen.queryByRole('button', { name: 'Mở phiên ALU là gì?' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mở phiên Thanh ghi là gì?' })).toBeVisible()
+  expect(await screen.findByText('Đã xóa phiên chat thành công.')).toBeVisible()
+  expect(document.querySelector('.top-toast-success')).toBeInTheDocument()
+})
+
+it('shows a red floating top toast when deleting a chat session fails', async () => {
+  listConversations.mockResolvedValue({
+    results: [{ id: 'conv', title: 'ALU là gì?', updated_at: '2026-12-06T04:30:16Z' }],
+    next_cursor: null,
+  })
+  deleteConversation.mockRejectedValueOnce({ status: 409, data: { code: 'CONVERSATION_BUSY' } })
+  render(<SessionAssistant scope={scope} documentId="doc" documentVersion="v" />)
+  await screen.findByText(/Đáp án đã lưu/)
+
+  await userEvent.click(screen.getByRole('button', { name: 'Lịch sử' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Xóa phiên ALU là gì?' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Có, xóa phiên' }))
+
+  expect(await screen.findByText('Không thể tải hội thoại.')).toBeVisible()
+  expect(document.querySelector('.top-toast-error')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Mở phiên ALU là gì?' })).toBeVisible()
 })

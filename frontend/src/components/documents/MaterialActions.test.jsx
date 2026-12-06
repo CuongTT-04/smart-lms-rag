@@ -58,9 +58,9 @@ it('keeps the dialog open with a visible error if removal fails', async () => {
 it('keeps the replacement key after an uncertain network result',async()=>{
   replaceDocument.mockRejectedValueOnce({status:0}).mockResolvedValueOnce({document_id:'d',version_id:'v2',extraction_status:'QUEUED'})
   render(<MaterialActions document={row} canManage onUpdated={vi.fn()} onRemoved={vi.fn()} />)
-  await userEvent.upload(screen.getByLabelText('PDF thay thế cho Lesson'),new File(['pdf'],'new.pdf',{type:'application/pdf'}))
-  await userEvent.click(screen.getByRole('button',{name:'Thay bằng PDF này'}));await screen.findByRole('alert')
-  await userEvent.click(screen.getByRole('button',{name:'Thay bằng PDF này'}))
+  await userEvent.upload(screen.getByLabelText('Tài liệu thay thế cho Lesson'),new File(['pdf'],'new.pdf',{type:'application/pdf'}))
+  await userEvent.click(screen.getByRole('button',{name:'Thay bằng tệp này'}));await screen.findByRole('alert')
+  await userEvent.click(screen.getByRole('button',{name:'Thay bằng tệp này'}))
   expect(replaceDocument.mock.calls[0][2]).toBe(replaceDocument.mock.calls[1][2])
 })
 

@@ -5,7 +5,7 @@ from django.db import transaction,IntegrityError
 from django.db.models import Max
 from django.utils import timezone
 from .models import KnowledgeDocument,DocumentVersion,IngestionJob,DocumentOperation
-from .storage import stage_upload,private_path
+from .storage import EXT_BY_TYPE, stage_upload, private_path
 from .access import require_access,require_session_access
 from .exceptions import DocumentError
 
@@ -28,10 +28,11 @@ def upload_document(user,course,upload,title,key,document=None,session=None):
     if session:require_session_access(user,session,course,manage=True)
     title=str(title or getattr(upload,"name","Document"))
     if len(title)>255:raise DocumentError("INVALID_TITLE","Title exceeds 255 characters.",400)
-    staged,size,checksum,pages=stage_upload(upload)
+    staged, size, checksum, pages, file_type = stage_upload(upload)
     final=None;committed=False
     action="REPLACE" if document else "UPLOAD"
-    digest=_digest({"checksum":checksum,"title":title,"file_name":getattr(upload,"name","document.pdf"),"document_id":str(document.pk) if document else None})
+    default_name = f"document.{EXT_BY_TYPE[file_type]}"
+    digest=_digest({"checksum":checksum,"title":title,"file_name":getattr(upload,"name",default_name),"document_id":str(document.pk) if document else None})
     if session:digest=_digest({"base":digest,"session_id":str(session.pk)})
     try:
         existing=_existing(user,course,action,key,digest)
@@ -49,10 +50,10 @@ def upload_document(user,course,upload,title,key,document=None,session=None):
                         require_session_access(user,session,course,manage=True)
                     document=KnowledgeDocument.objects.create(course=course,uploaded_by=user,title=title,session=session)
                 number=(document.versions.aggregate(last=Max("version_number"))["last"] or 0)+1
-                version_id=uuid.uuid4();storage_key=f"originals/{document.pk}/{version_id}.pdf"
+                version_id=uuid.uuid4();storage_key=f"originals/{document.pk}/{version_id}.{EXT_BY_TYPE[file_type]}"
                 final=private_path(storage_key);final.parent.mkdir(parents=True,exist_ok=True);staged.replace(final)
                 version=DocumentVersion.objects.create(id=version_id,document=document,version_number=number,
-                    file_name=str(getattr(upload,"name","document.pdf"))[:255],file_size_bytes=size,
+                    file_name=str(getattr(upload,"name",default_name))[:255],file_type=file_type,file_size_bytes=size,
                     checksum_sha256=checksum,page_count=pages,original_storage_key=storage_key)
                 job=IngestionJob.objects.create(document_version=version,idempotency_key=uuid.uuid4().hex,payload_digest=checksum)
                 op.document=document;op.version=version;op.job=job;op.save(update_fields=["document","version","job"])
@@ -75,7 +76,8 @@ def retry_ingestion(user,document,version,key):
             locked=KnowledgeDocument.objects.select_for_update().get(pk=document.pk,removed_at__isnull=True)
             require_access(user,locked.course,manage=True)
             version=DocumentVersion.objects.select_for_update().get(pk=version.pk,document=locked,removed_at__isnull=True)
-            missing_view=version.status in {"EXTRACTED","READY"} and (version.watermark_status!="READY" or not version.watermarked_view_key or not private_path(version.watermarked_view_key).is_file())
+            missing_canonical = version.file_type != "PDF" and (not version.canonical_pdf_key or not private_path(version.canonical_pdf_key).is_file())
+            missing_view=version.status in {"EXTRACTED","READY"} and (missing_canonical or version.watermark_status!="READY" or not version.watermarked_view_key or not private_path(version.watermarked_view_key).is_file())
             if version.status in {'EXTRACTED','READY'} and not missing_view:
                 failed_index=version.jobs.filter(job_type='INDEX',status='FAILED').order_by('-created_at').first()
                 if failed_index and not version.jobs.filter(job_type='INDEX',status__in=['QUEUED','RUNNING']).exists():

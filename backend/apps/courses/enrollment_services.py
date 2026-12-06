@@ -49,14 +49,7 @@ def activate(course, classroom, student):
     return enrollment
 
 
-@transaction.atomic
-def join_by_code(*, actor, class_code, message=""):
-    classroom = Classroom.objects.filter(class_code=class_code.upper()).first()
-    if classroom is None:
-        raise ValidationError({"class_code": ["Invalid class code."]})
-    course = Course.objects.select_for_update().get(pk=classroom.course_id)
-    classroom.refresh_from_db()
-    actor = User.objects.select_for_update().get(pk=actor.pk)
+def _complete_classroom_join(*, actor, course, classroom, message=""):
     if not active_student(actor):
         raise PermissionDenied("Only active students can join classrooms.")
     check_joinable(course, classroom)
@@ -73,6 +66,51 @@ def join_by_code(*, actor, class_code, message=""):
         request = JoinRequest.objects.create(classroom=classroom, student=actor, message=message)
         return "PENDING", request, True
     return "ENROLLED", activate(course, classroom, actor), True
+
+
+@transaction.atomic
+def join_by_code(*, actor, class_code, message=""):
+    classroom = Classroom.objects.filter(class_code=class_code.upper()).first()
+    if classroom is None:
+        raise ValidationError({"class_code": ["Invalid class code."]})
+    course = Course.objects.select_for_update().get(pk=classroom.course_id)
+    classroom.refresh_from_db()
+    actor = User.objects.select_for_update().get(pk=actor.pk)
+    return _complete_classroom_join(actor=actor, course=course, classroom=classroom, message=message)
+
+
+@transaction.atomic
+def join_public_classroom(*, actor, course_id, classroom_id, message=""):
+    classroom = (
+        Classroom.objects.filter(
+            pk=classroom_id,
+            course_id=course_id,
+            visibility=AccessPolicy.Visibility.PUBLIC,
+            is_join_enabled=True,
+            course__status=Course.Status.PUBLISHED,
+            course__access_policy__visibility=AccessPolicy.Visibility.PUBLIC,
+        )
+        .first()
+    )
+    if classroom is None:
+        raise Classroom.DoesNotExist()
+    course = Course.objects.select_for_update().get(pk=classroom.course_id)
+    classroom = (
+        Classroom.objects.select_for_update()
+        .filter(
+            pk=classroom_id,
+            course_id=course.pk,
+            visibility=AccessPolicy.Visibility.PUBLIC,
+            is_join_enabled=True,
+            course__status=Course.Status.PUBLISHED,
+            course__access_policy__visibility=AccessPolicy.Visibility.PUBLIC,
+        )
+        .first()
+    )
+    if classroom is None:
+        raise Classroom.DoesNotExist()
+    actor = User.objects.select_for_update().get(pk=actor.pk)
+    return _complete_classroom_join(actor=actor, course=course, classroom=classroom, message=message)
 
 
 @transaction.atomic
