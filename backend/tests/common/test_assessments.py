@@ -257,3 +257,117 @@ class AssessmentTests(TestCase):
         self.assertEqual(other_client.get(self.detail + 'export/').status_code, 404)
         self.assertEqual(other_client.patch(self.attempt + 'grade/', {'score': 5}, format='json').status_code, 404)
         self.assertTrue(created['id'])
+
+    def test_assistance_reports_real_ai_status_question_hint_and_canonical_contract(self):
+        from unittest.mock import patch
+        from apps.ai.operations import ai_availability
+
+        created = self.create(hint='Ôn lại chương 2')
+        with override_settings(AI_GENERATOR='', AI_GENERATION_CONFIG='', AI_INFERENCE_URL=''):
+            self.assertEqual(ai_availability(), {'available': False, 'status': 'UNCONFIGURED'})
+            unconfigured = self.learner.post(self.detail + 'assistance/', {}, format='json')
+        self.assertEqual(unconfigured.status_code, 200)
+        self.assertEqual(unconfigured['Cache-Control'], 'private, no-store')
+        body = unconfigured.json()
+        self.assertFalse(body['ai_available'])
+        self.assertEqual(body['ai_status'], 'UNCONFIGURED')
+        self.assertEqual(body['ai_endpoint'], '/api/ai/chat/')
+        self.assertEqual(body['hint'], 'Ôn lại chương 2')
+        self.assertEqual(body['ai_request'], {
+            'mode': 'hint',
+            'course_id': str(self.course.pk),
+            'classroom_id': str(self.room.pk),
+            'session_id': str(self.session.pk),
+            'assessment_id': created['id'],
+        })
+        self.assertNotIn('correct_id', str(body))
+
+        with patch('apps.ai.operations.ai_availability', return_value={'available': True, 'status': 'READY'}):
+            ready = self.learner.post(self.detail + 'assistance/', {'question_id': 'q1'}, format='json')
+        self.assertEqual(ready.status_code, 200)
+        ready_body = ready.json()
+        self.assertTrue(ready_body['ai_available'])
+        self.assertEqual(ready_body['ai_status'], 'READY')
+        self.assertEqual(ready_body['question_hint'], 'Xem kiến thức A')
+        self.assertEqual(ready_body['ai_request']['question_id'], 'q1')
+        self.assertNotIn('correct_id', str(ready_body))
+
+        with patch('apps.ai.operations.ai_availability', return_value={'available': False, 'status': 'UNAVAILABLE'}):
+            down = self.learner.post(self.detail + 'assistance/', {}, format='json')
+        self.assertEqual(down.status_code, 200)
+        self.assertFalse(down.json()['ai_available'])
+        self.assertEqual(down.json()['ai_status'], 'UNAVAILABLE')
+
+        self.assertEqual(self.learner.post(self.detail + 'assistance/', {'question_id': 'missing'}, format='json').status_code, 400)
+        self.assertEqual(self.learner.post(self.detail + 'assistance/', {'unknown': 1}, format='json').status_code, 400)
+
+        self.create(kind='TEXT', questions=[], hint='Gợi ý tự luận')
+        self.assertEqual(self.learner.post(self.detail + 'assistance/', {'question_id': 'q1'}, format='json').status_code, 400)
+
+        with override_settings(AI_GENERATOR='apps.ai.backend_inference.generate_answer', AI_GENERATION_CONFIG='/tmp/cfg.json'):
+            with patch('apps.ai.operations.gateway_health', return_value={'status': 'READY', 'replicas': 1, 'in_flight': 0}):
+                self.assertEqual(ai_availability(), {'available': True, 'status': 'READY'})
+            with patch('apps.ai.operations.gateway_health', return_value={'status': 'UNAVAILABLE', 'code': 'GENERATION_UNAVAILABLE'}):
+                self.assertEqual(ai_availability(), {'available': False, 'status': 'UNAVAILABLE', 'code': 'GENERATION_UNAVAILABLE'})
+
+    def test_assistance_blocks_student_during_active_test_attempt(self):
+        self.create(title='Ôn tập', mode='PRACTICE')
+        practice_detail = self.detail
+        self.create(title='Kiểm tra', mode='TEST', kind='TEXT', questions=[])
+        self.start(fullscreen=True)
+        blocked = self.learner.post(practice_detail + 'assistance/', {}, format='json')
+        self.assertEqual(blocked.status_code, 403)
+        self.assertEqual(self.save(text='Bài làm kiểm tra').status_code, 200)
+        self.assertEqual(self.submit().status_code, 200)
+        allowed = self.learner.post(practice_detail + 'assistance/', {}, format='json')
+        self.assertEqual(allowed.status_code, 200)
+
+    def test_assistance_delegates_live_ai_hint_and_maps_errors(self):
+        from unittest.mock import patch
+        from apps.ai.models import ChatResponseRecord
+        from apps.documents.exceptions import DocumentError
+
+        created = self.create(hint='Gợi ý chung')
+        fake_ai = {
+            'request_id': 'placeholder',
+            'status': 'ANSWERED',
+            'mode': 'hint',
+            'answer': 'Hãy đọc mục khái niệm A trong học liệu [1].',
+            'citations': [{'label': 1, 'document_id': str(uuid.uuid4()), 'version_id': str(uuid.uuid4()),
+                           'chunk_id': 'c1', 'document_title': 'Slide 1', 'page_number': 2,
+                           'section_title': 'Mục 1', 'excerpt': 'Khái niệm A'}],
+            'timing': {'total_ms': 12.5},
+        }
+        with patch('apps.ai.services.answer_chat', return_value=dict(fake_ai)) as mocked_chat:
+            resp = self.learner.post(
+                self.detail + 'assistance/',
+                {'question_id': 'q1', 'question': 'Gợi ý cách làm câu 1', 'hint_action': 'initial'},
+                format='json',
+            )
+        self.assertEqual(resp.status_code, 200, resp.content)
+        data = resp.json()
+        self.assertTrue(data['ai_available'])
+        self.assertEqual(data['ai_status'], 'READY')
+        self.assertEqual(data['question_hint'], 'Xem kiến thức A')
+        self.assertEqual(data['ai_response']['answer'], fake_ai['answer'])
+        self.assertEqual(data['ai_response']['hint'], {'step': 0, 'action': 'initial', 'can_advance': True})
+        self.assertTrue(ChatResponseRecord.objects.filter(pk=data['ai_response']['request_id'], user=self.student).exists())
+        call_kwargs = mocked_chat.call_args.kwargs
+        self.assertEqual(call_kwargs['data']['mode'], 'hint')
+        self.assertEqual(str(call_kwargs['data']['assessment_id']), created['id'])
+        self.assertEqual(call_kwargs['data']['question_id'], 'q1')
+        self.assertEqual(call_kwargs['tutoring']['action'], 'initial')
+        self.assertEqual(call_kwargs['tutoring']['step'], 0)
+
+        missing_q = self.learner.post(self.detail + 'assistance/', {'question': 'Gợi ý giúp em'}, format='json')
+        self.assertEqual(missing_q.status_code, 400)
+        self.assertEqual(missing_q.json()['code'], 'INVALID_REQUEST')
+
+        with patch('apps.ai.services.answer_chat', side_effect=DocumentError('GENERATION_UNAVAILABLE', 'Down', 503)):
+            unavailable = self.learner.post(
+                self.detail + 'assistance/',
+                {'question_id': 'q1', 'question': 'Gợi ý giúp em'},
+                format='json',
+            )
+        self.assertEqual(unavailable.status_code, 503)
+        self.assertEqual(unavailable.json()['code'], 'GENERATION_UNAVAILABLE')

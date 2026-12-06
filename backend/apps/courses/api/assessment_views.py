@@ -1,6 +1,9 @@
-from django.db import transaction
+from uuid import uuid4
+from django.db import DatabaseError, transaction
 from django.http import FileResponse, HttpResponse
 from django.utils import timezone
+from django.utils.cache import patch_vary_headers
+from django.utils.decorators import method_decorator
 from drf_spectacular.utils import extend_schema, OpenApiTypes
 from rest_framework.exceptions import NotFound, ValidationError, PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser, FormParser
@@ -10,7 +13,15 @@ from apps.courses.assessment_models import Assessment, AssessmentAttempt, Assess
 from apps.courses.assessment_services import assessment_output, attempt_output, expire, start_attempt, save_draft, submit_attempt
 from apps.courses.assessment_reports import dashboard, export_workbook
 from .video_views import VideoAccessView
-from .assessment_serializers import AssessmentInput, StartInput, DraftInput, SubmitInput, EventInput, GradeInput
+from .assessment_serializers import (
+    AssessmentAssistanceInput,
+    AssessmentInput,
+    DraftInput,
+    EventInput,
+    GradeInput,
+    StartInput,
+    SubmitInput,
+)
 
 
 def schema(summary, description='', request=None, binary=False):
@@ -216,15 +227,179 @@ class AssessmentFileView(AssessmentAccessView):
         return response
 
 
-class AssessmentAssistanceView(AssessmentAccessView):
-    http_method_names = ['post', 'options']
+def _document_error_response(request_id, exc):
+    code = exc.code
+    if exc.status == 404:
+        message = 'Tài nguyên không khả dụng hoặc bạn không có quyền truy cập.'
+    elif exc.status == 409:
+        message = 'Học liệu hoặc quyền truy cập đã thay đổi. Vui lòng tải lại.'
+    elif exc.status == 400:
+        message = exc.message or 'Yêu cầu không hợp lệ. Vui lòng kiểm tra dữ liệu.'
+    elif code in {'RETRIEVAL_UNAVAILABLE', 'GENERATION_UNAVAILABLE'}:
+        message = 'Dịch vụ AI hoặc chỉ mục học liệu chưa sẵn sàng. Vui lòng thử lại sau.'
+    else:
+        message = exc.message
+    return Response({'request_id': request_id, 'code': code, 'message': message}, status=exc.status)
 
-    @schema('Xem gợi ý ôn tập và trạng thái trợ giúp AI')
-    def post(self, request, **kwargs):
-        obj, _ = self.assessment(request, **kwargs)
+
+@method_decorator(transaction.non_atomic_requests, name='dispatch')
+class AssessmentAssistanceView(VideoAccessView):
+    http_method_names = ['post', 'options']
+    serializer_class = AssessmentAssistanceInput
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response['Cache-Control'] = 'private, no-store'
+        patch_vary_headers(response, ('Authorization', 'Cookie'))
+        return response
+
+    def handle_exception(self, exc):
+        if isinstance(exc, (ValidationError, PermissionDenied, NotFound)):
+            data = exc.detail if isinstance(exc.detail, (list, dict)) else {'detail': exc.detail}
+            return Response(data, status=exc.status_code)
+        return super().handle_exception(exc)
+
+    def _read_assessment(self, request, course_id, classroom_id, session_id, assessment_id):
+        session = self.video_session(request, course_id, classroom_id, session_id)
+        manager = can_manage_course(request.user, session.classroom.course)
+        rows = session.assessments.filter(removed_at__isnull=True)
+        if not manager:
+            rows = rows.filter(is_published=True)
+        obj = rows.filter(pk=assessment_id).first()
+        if not obj:
+            raise NotFound('Bài tập không khả dụng.')
+        return obj, session, manager
+
+    @schema(
+        'Xem gợi ý ôn tập, trạng thái AI hoặc gọi gợi ý AI theo luồng /api/ai/chat/',
+        'Chỉ mở cho bài PRACTICE và bị chặn khi học viên đang làm bài TEST. Gửi rỗng (hoặc chỉ question_id) trả gợi ý giáo viên, trạng thái AI thực tế và payload chuẩn cho /api/ai/chat/; gửi kèm question hoặc hint_action ủy quyền trực tiếp sang luồng gợi ý AI của apps.ai.',
+        request=AssessmentAssistanceInput,
+    )
+    def post(self, request, course_id, classroom_id, session_id, assessment_id):
+        serializer = AssessmentAssistanceInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+
+        obj, session, _ = self._read_assessment(request, course_id, classroom_id, session_id, assessment_id)
         if obj.mode != 'PRACTICE':
             raise PermissionDenied('Không hỗ trợ AI trong chế độ Kiểm tra.')
-        return Response({'ai_available': False, 'hint': obj.hint, 'message': 'Chưa kết nối mô hình AI. Bạn có thể xem gợi ý do giáo viên cung cấp.'})
+
+        request_id = str(uuid4())
+        from apps.ai.policy import enforce_chat_policy
+        from apps.documents.exceptions import DocumentError
+        try:
+            enforce_chat_policy(request.user, {'mode': 'qa'})
+        except DocumentError as exc:
+            if exc.status == 403:
+                raise PermissionDenied(exc.message) from exc
+            return _document_error_response(request_id, exc)
+
+        question_id = values.get('question_id')
+        question_hint = ''
+        if question_id:
+            if obj.kind != 'QUIZ':
+                raise ValidationError('Bài tự luận không nhận mã câu trắc nghiệm.')
+            raw_question = next((q for q in obj.questions if str(q['id']) == str(question_id)), None)
+            if raw_question is None:
+                raise ValidationError('Vui lòng chọn câu hỏi thuộc bài ôn tập.')
+            question_hint = raw_question.get('hint') or ''
+
+        ai_request = {
+            'mode': 'hint',
+            'course_id': str(session.classroom.course_id),
+            'classroom_id': str(session.classroom_id),
+            'session_id': str(session.pk),
+            'assessment_id': str(obj.pk),
+        }
+        if question_id:
+            ai_request['question_id'] = str(question_id)
+
+        if values.get('question') or values.get('hint_action'):
+            prompt = values.get('question') or 'Gợi ý cách tiếp cận câu hỏi ôn tập này theo học liệu, không cho đáp án.'
+            chat_data = {
+                'mode': 'hint',
+                'question': prompt,
+                'course_id': session.classroom.course_id,
+                'classroom_id': session.classroom_id,
+                'session_id': session.pk,
+                'assessment_id': obj.pk,
+            }
+            if question_id:
+                chat_data['question_id'] = question_id
+            if values.get('document_ids') is not None:
+                chat_data['document_ids'] = sorted({str(value) for value in values['document_ids']})
+            if values.get('hint_action'):
+                chat_data['hint_action'] = values['hint_action']
+            if values.get('previous_hint_id'):
+                chat_data['previous_hint_id'] = values['previous_hint_id']
+
+            try:
+                hint_context = None
+                if chat_data.get('hint_action'):
+                    from apps.ai.hints import apply_hint, prepare_hint
+                    hint_context = prepare_hint(request.user, chat_data)
+                options = {}
+                if hint_context:
+                    state = hint_context[1]
+                    options['tutoring'] = dict(
+                        action=chat_data['hint_action'],
+                        step=state['step'],
+                        history=state['history'],
+                    )
+                from apps.ai.models import ChatResponseRecord
+                from apps.ai.services import answer_chat
+                ai_result = answer_chat(user=request.user, data=chat_data, request_id=request_id, **options)
+                hint_state = None
+                if hint_context:
+                    hint_state = apply_hint(ai_result, *hint_context, chat_data['hint_action'], chat_data['question'])
+                ChatResponseRecord.objects.create(id=request_id, user=request.user, hint_state=hint_state)
+                ai_result['request_id'] = request_id
+            except DocumentError as exc:
+                return _document_error_response(request_id, exc)
+            except DatabaseError:
+                return Response(
+                    {
+                        'request_id': request_id,
+                        'code': 'GENERATION_UNAVAILABLE',
+                        'message': 'Dịch vụ AI chưa sẵn sàng. Vui lòng thử lại sau.',
+                    },
+                    status=503,
+                )
+
+            payload = {
+                'ai_available': True,
+                'ai_status': 'READY',
+                'ai_endpoint': '/api/ai/chat/',
+                'ai_request': ai_request,
+                'hint': obj.hint,
+                'message': 'Đã tạo gợi ý ôn tập từ trợ lý AI.',
+                'ai_response': ai_result,
+            }
+            if question_id:
+                payload['question_hint'] = question_hint
+            return Response(payload)
+
+        from apps.ai.operations import ai_availability
+        availability = ai_availability()
+        ai_available = availability['available']
+        ai_status = availability['status']
+        if ai_available:
+            message = 'Trợ lý AI sẵn sàng hỗ trợ gợi ý ôn tập qua /api/ai/chat/.'
+        elif ai_status == 'UNCONFIGURED':
+            message = 'Chưa cấu hình trợ lý AI. Bạn có thể xem gợi ý do giáo viên cung cấp.'
+        else:
+            message = 'Trợ lý AI tạm thời chưa sẵn sàng. Bạn có thể xem gợi ý do giáo viên cung cấp.'
+        payload = {
+            'ai_available': ai_available,
+            'ai_status': ai_status,
+            'ai_endpoint': '/api/ai/chat/',
+            'ai_request': ai_request,
+            'hint': obj.hint,
+            'message': message,
+        }
+        if question_id:
+            payload['question_hint'] = question_hint
+        return Response(payload)
 
 
 class AssessmentDashboardView(AssessmentAccessView):

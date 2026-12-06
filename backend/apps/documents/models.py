@@ -34,6 +34,8 @@ class DocumentVersion(DocumentBase):
     checksum_sha256=models.CharField(max_length=64)
     page_count=models.PositiveIntegerField()
     extracted_storage_key=models.CharField(max_length=255,blank=True,default="")
+    canonical_pdf_key=models.CharField(max_length=255,blank=True,default="")
+    canonical_pdf_sha256=models.CharField(max_length=64,blank=True,default="")
     watermarked_view_key=models.CharField(max_length=255,blank=True,default="")
     watermarked_sha256=models.CharField(max_length=64,blank=True,default="")
     watermark_status=models.CharField(max_length=20,default="NOT_STARTED")

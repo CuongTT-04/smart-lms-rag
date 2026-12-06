@@ -1,7 +1,8 @@
 from django.urls import path
 
 from .views import CourseDetailView, CourseListCreateView, CourseMemberRevokeView, CourseMembersView
-from .enrollment_views import PolicyView, ClassroomsView, ClassroomDetailView, JoinByCodeView, MyJoinRequestsView, MyEnrollmentsView, CancelJoinRequestView, CourseJoinRequestsView, ReviewJoinRequestView
+from .public_views import PublicCourseListView, PublicCourseDetailView
+from .enrollment_views import PolicyView, ClassroomsView, ClassroomDetailView, JoinByCodeView, PublicClassroomJoinView, MyJoinRequestsView, MyEnrollmentsView, CancelJoinRequestView, CourseJoinRequestsView, ReviewJoinRequestView
 from .enrollment_views import ClassroomEnrollmentsView, ClassroomEnrollmentRevokeView, MyCourseClassroomsView
 
 
@@ -29,6 +30,9 @@ assessment_detail = assessment_prefix + '<uuid:assessment_id>/'
 assessment_attempt = assessment_detail + 'attempts/<uuid:attempt_id>/'
 
 urlpatterns = [
+    path('public/', PublicCourseListView.as_view(), name='public-list'),
+    path('public/<uuid:course_id>/', PublicCourseDetailView.as_view(), name='public-detail'),
+    path('public/<uuid:course_id>/classrooms/<uuid:classroom_id>/join/', PublicClassroomJoinView.as_view(), name='public-classroom-join'),
     path('dashboard/', StudentDashboardView.as_view(), name='student-dashboard'),
     path('dashboard/visit/', StudentStudyVisitView.as_view(), name='student-study-visit'),
     path(assessment_prefix, AssessmentsView.as_view(), name='assessments'),

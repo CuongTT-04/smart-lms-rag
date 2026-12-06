@@ -23,11 +23,35 @@ describe('authentication lifecycle', () => {
     expect(currentUser).not.toHaveBeenCalled()
   })
 
-  it('shows the login screen for an anonymous session without an error', async () => {
+  it('shows the public landing page for an anonymous session without an error', async () => {
+    currentUser.mockResolvedValueOnce(null)
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Học tập mỗi ngày')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the login form available on its own route', async () => {
+    window.history.replaceState(null, '', '/login')
     currentUser.mockResolvedValueOnce(null)
     render(<App />)
     expect(await screen.findByLabelText('Tên đăng nhập')).toBeVisible()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('opens the public course catalog route directly and displays results', async () => {
+    window.history.replaceState(null, '', '/courses?q=CPU')
+    currentUser.mockResolvedValueOnce(null)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        count: 1,
+        next: null,
+        previous: null,
+        results: [{ id: 'cpu-1', title: 'Kiến trúc CPU', description: 'Giới thiệu', teacher_name: 'TS. Khoa', open_classroom_count: 1, has_approval_classroom: false }],
+      }),
+    }))
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Kiến trúc CPU' })).toBeVisible()
+    vi.unstubAllGlobals()
   })
 
   it('restores authenticated user and logs out', async () => {

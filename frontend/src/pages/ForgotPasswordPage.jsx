@@ -45,7 +45,7 @@ export default function ForgotPasswordPage({ onNavigate = (url) => window.locati
       <MailCheck size={40} aria-hidden="true" />
       <h2>Yêu cầu đã được tiếp nhận</h2>
       <p>Nếu email <strong>{email.trim()}</strong> thuộc tài khoản hợp lệ, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra cả thư mục spam.</p>
-      <a className="primary-button" href="/">Quay lại đăng nhập<ArrowRight size={19} aria-hidden="true" /></a>
+      <a className="primary-button" href="/login">Quay lại đăng nhập<ArrowRight size={19} aria-hidden="true" /></a>
       <button className="auth-text-button" type="button" onClick={() => { setSent(false); setError('') }}>Nhập email khác</button>
     </div> : <form ref={form} className="login-form" onSubmit={submit} noValidate aria-busy={pending}>
       <AuthField name="email" label="Email tài khoản" icon={Mail} type="email" autoComplete="email" maxLength={254} placeholder="ban@example.com" value={email} pending={pending} error={fieldError} onChange={(e) => { setEmail(e.target.value); setFieldError(''); setError('') }} />

@@ -5,11 +5,11 @@ export default function AuthLayout({ children, title, intro, wide = false }) {
     <img className="library-backdrop" src="/ohayo-library.png" alt="" fetchPriority="high" />
     <div className="login-surface">
       <header className="login-header">
-        <a className="wordmark" href="/" aria-label="OHAYO, trang đăng nhập"><Sun size={31} className="brand-sun" aria-hidden="true" />OHAYO<span className="brand-period">.</span></a>
+        <a className="wordmark" href="/" aria-label="OHAYO, trang chủ"><Sun size={31} className="brand-sun" aria-hidden="true" />OHAYO<span className="brand-period">.</span></a>
         <span className="header-caption">Hệ thống quản lý học tập thông minh</span>
       </header>
       <section className="login-content" aria-labelledby="auth-title">
-        <a className="auth-back" href="/"><ArrowLeft size={16} aria-hidden="true" />Đăng nhập</a>
+        <a className="auth-back" href="/login"><ArrowLeft size={16} aria-hidden="true" />Đăng nhập</a>
         <h1 id="auth-title">{title}</h1>
         {intro && <p className="login-intro">{intro}</p>}
         {children}

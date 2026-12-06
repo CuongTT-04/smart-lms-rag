@@ -18,7 +18,8 @@ it.each(['TEACHER', 'STUDENT'])('restores the %s course after session bootstrap 
   const owner = `reload-${role}`
   currentUser.mockResolvedValue({ id: owner, role, username: 'cuong', full_name: 'Cường', status: 'ACTIVE', teaching_allowed: role === 'TEACHER' })
   const first = render(<App />)
-  await screen.findByText('Python')
+  // The role workspace is now a separate chunk; wait for it and its initial data.
+  await screen.findByText('Python', {}, { timeout: 5000 })
   await userEvent.click(screen.getByRole('button', { name: role === 'TEACHER' ? 'Khóa học' : 'Khóa học của tôi', exact: true }))
   await userEvent.click(screen.getByRole('button', { name: role === 'TEACHER' ? /Quản lý khóa học Python/ : 'Xem khóa học', exact: role !== 'TEACHER' }))
   if (role === 'TEACHER') await screen.findByLabelText('Tên khóa học')

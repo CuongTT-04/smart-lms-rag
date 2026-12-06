@@ -85,6 +85,21 @@ describe('teacher home', () => {
     expect(await screen.findByText('Đã cập nhật khóa học.')).toBeVisible()
   })
 
+  it('loads course visibility and saves it together with publication status', async () => {
+    listAllCourses.mockResolvedValueOnce([{ ...course, visibility: 'PUBLIC' }])
+    updateCourse.mockResolvedValueOnce({ ...course, visibility: 'PRIVATE' })
+    render(<TeacherHomePage user={teacher} onLogout={vi.fn()} />)
+    await screen.findByText('Lập trình Python')
+    await userEvent.click(screen.getByRole('button', { name: /Quản lý/ }))
+    const visibility = screen.getByRole('combobox', { name: 'Mức hiển thị khóa học' })
+    expect(visibility).toHaveTextContent('Công khai')
+    await userEvent.click(visibility)
+    await userEvent.click(screen.getByRole('option', { name: 'Riêng tư' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }))
+    expect(updateCourse).toHaveBeenCalledWith('course-1', expect.objectContaining({ status: 'PUBLISHED', visibility: 'PRIVATE' }))
+    expect(await screen.findByText('Đã cập nhật khóa học.')).toBeVisible()
+  })
+
   it.each(['Lập trình Python', '1 học viên'])('opens course management by clicking the card content: %s', async (label) => {
     render(<TeacherHomePage user={teacher} onLogout={vi.fn()} />)
     await screen.findByText('Lập trình Python')

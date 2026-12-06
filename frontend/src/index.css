@@ -18,6 +18,11 @@ button svg, .input-wrap > svg, .error-banner > svg { flex-shrink: 0; }
 .library-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: right center; z-index: -1; }
 .login-surface { width: 50%; max-width: 780px; min-height: 100svh; background: #fcfdfc; padding: 38px 9% 26px 5%; display: flex; flex-direction: column; }
 .login-header { display: flex; flex-direction: column; align-items: flex-start; gap: 11px; }
+.login-back-link { position: absolute; top: 14px; left: clamp(16px, 2vw, 28px); z-index: 2; display: inline-flex; align-items: center; gap: 3px; min-height: 38px; padding: 7px 12px 7px 8px; border: 1px solid #dce7df; border-radius: 9px; background: rgb(252 253 252 / 96%); color: #355d49; font-size: 12px; font-weight: 500; text-decoration: none; transition: background .2s, transform .2s; }
+.login-back-link:hover { background: #edf5ef; transform: translateX(-2px); }
+.login-back-link:active { transform: translateX(-1px) scale(.98); }
+.login-shell:has(.login-back-link) .login-header { margin-top: 22px; }
+@media (max-width: 760px) { .login-shell:has(.login-back-link) .login-header { margin-top: 0; } }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-size: 27px; font-weight: 700; line-height: 1.2; }
 .brand-sun, .brand-period { color: #d46b49; }
 .brand-period { margin-left: -10px; }
@@ -798,6 +803,10 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.4; margin: 18px 0 15px; }
 .course-form input, .course-form textarea, .form-modal input, .form-modal textarea { font-size: 16px; font-family: inherit; }
 .course-form textarea { min-height: 112px; }
 .course-form .custom-select-trigger { max-width: 360px; }
+.course-status-field { display: grid; gap: 8px; color: #294f3f; font-size: 14px; font-weight: 600; }
+.course-status-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 360px)); justify-content: space-between; gap: 16px; }
+.course-status-controls .custom-select { min-width: 0; width: 100%; }
+@media (max-width: 520px) { .course-status-controls { grid-template-columns: minmax(0, 1fr); } }
 .form-section-heading h2 { font-size: 20px; }
 .form-section-heading p, .detail-header p { font-size: 15px; }
 .form-save { padding-top: 16px; }

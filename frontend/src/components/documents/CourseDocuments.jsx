@@ -6,15 +6,32 @@ import FilePicker from '../FilePicker'
 import { DocumentCompletionButton } from '../learning/LearningProgress'
 import { useClassroomProgress } from '../../hooks/useClassroomProgress'
 import { FileText } from 'lucide-react'
+import { ACCEPTED_MATERIAL_INPUT, isSupportedMaterialFile } from '../../utils/materialFiles'
 import { listDocuments, uploadDocument, documentStatus, retryDocument, documentExtraction, renameDocument } from '../../services/document.service'
 
 const LABELS = { NOT_STARTED: 'Chưa xử lý', QUEUED: 'Đang chờ xử lý', PROCESSING: 'Đang trích xuất', EXTRACTED: 'Đã trích xuất', FAILED: 'Xử lý thất bại', READY: 'Đã trích xuất' }
-const ERRORS = { OCR_REQUIRED: 'PDF cần OCR. Hãy tải bản có lớp văn bản.', TEXT_LAYER_REQUIRED: 'PDF không có lớp văn bản phù hợp.', TIMEOUT: 'Xử lý vượt thời gian cho phép.', WORKER_INTERRUPTED: 'Worker bị gián đoạn. Bạn có thể thử xử lý lại.', SOURCE_CHANGED: 'File nguồn đã thay đổi.', PAGE_LIMIT: 'PDF vượt 100 trang.', SIZE_LIMIT: 'PDF vượt 20 MiB.', ENCRYPTED_PDF: 'PDF được mã hóa.', INVALID_PDF: 'PDF hỏng hoặc không đọc được.' }
+const ERRORS = {
+  OCR_REQUIRED: 'PDF quét ảnh cần bật OCR hoặc tải bản có lớp văn bản.',
+  OCR_LOW_QUALITY: 'Chất lượng ảnh quét quá thấp, OCR chưa đọc đủ văn bản. Hãy tải bản rõ hơn.',
+  OCR_UNAVAILABLE: 'Dịch vụ OCR chưa khả dụng trên máy chủ.',
+  OCR_FAILED: 'Nhận dạng OCR thất bại. Bạn có thể thử xử lý lại.',
+  CONVERTER_UNAVAILABLE: 'Trình chuyển đổi DOCX/PPTX chưa sẵn sàng trên máy chủ.',
+  CONVERSION_FAILED: 'Chuyển đổi học liệu thất bại. Kiểm tra tệp nguồn rồi thử lại.',
+  TEXT_LAYER_REQUIRED: 'Tài liệu không có nội dung văn bản phù hợp.',
+  TIMEOUT: 'Xử lý vượt thời gian cho phép.',
+  WORKER_INTERRUPTED: 'Worker bị gián đoạn. Bạn có thể thử xử lý lại.',
+  SOURCE_CHANGED: 'File nguồn đã thay đổi.',
+  PAGE_LIMIT: 'Tài liệu vượt quá 100 trang/slide.',
+  SIZE_LIMIT: 'Tài liệu vượt 20 MiB.',
+  ENCRYPTED_PDF: 'PDF được mã hóa.',
+  INVALID_PDF: 'PDF hỏng hoặc không đọc được.',
+  INVALID_DOCUMENT: 'Tài liệu hỏng, rỗng hoặc không đúng định dạng.',
+}
 function message(error) {
   if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
   if (error.status === 404 || error.status === 403) return 'Học liệu không còn khả dụng hoặc bạn không có quyền truy cập.'
   if (error.status === 413) return 'Tài liệu vượt 20 MiB.'
-  if (error.status === 415) return 'Chỉ nhận tài liệu PDF.'
+  if (error.status === 415) return 'Chỉ nhận tài liệu PDF, DOCX, PPTX hoặc TXT.'
   return ERRORS[error.data?.error?.code] || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.'
 }
 
@@ -103,7 +120,7 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
   async function submit(event) {
     event.preventDefault()
     if (pending || loading || (workspace && !draftId)) return
-    if (!file || !file.name.toLowerCase().endsWith('.pdf')) { setError('Vui lòng chọn tài liệu PDF.'); return }
+    if (!isSupportedMaterialFile(file)) { setError('Vui lòng chọn tài liệu PDF, DOCX, PPTX hoặc TXT.'); return }
     if (file.size > 20 * 1024 * 1024) { setError('Tài liệu vượt 20 MiB.'); return }
     const submittedKey = formKey
     const saved = operations.current.get(submittedKey)
@@ -166,13 +183,13 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
     setInspection((previous) => previous?.documentId === id ? { ...previous, title: result.title } : previous)
   }
   return <section className={`materials-panel ${workspace ? 'session-materials-panel' : ''}`} aria-label={sessionId ? 'Học liệu buổi học' : 'Học liệu khóa học'}>
-    {!(workspace && !canManage) && <><h2>{sessionId ? 'Học liệu buổi học' : 'Học liệu khóa học'}</h2><p>Tài liệu PDF được trích xuất theo trang. Học liệu mới mặc định có chính sách bảo vệ.</p>
+    {!(workspace && !canManage) && <><h2>{sessionId ? 'Học liệu buổi học' : 'Học liệu khóa học'}</h2><p>Hỗ trợ PDF (có OCR cho bản quét), DOCX, PPTX và TXT. Học liệu mới mặc định có chính sách bảo vệ.</p>
     <button type="button" className="outline-button" disabled={pending || loading} onClick={refresh}>Làm mới danh sách</button></>}
     {canManage && (!workspace || draftId) && <form key={formKey} className="materials-upload" onSubmit={submit}>
       <label>Tên học liệu<input value={title} maxLength={255} onChange={(e) => updateForm({ title: e.target.value })} disabled={pending || loading} /></label>
-      <FilePicker label="Tài liệu PDF" inputRef={input} file={file} accept=".pdf,application/pdf" onChange={(e) => updateForm({ file: e.target.files[0] || null })} disabled={pending || loading} />
+      <FilePicker label="Tài liệu học tập (PDF, DOCX, PPTX, TXT)" inputRef={input} file={file} accept={ACCEPTED_MATERIAL_INPUT} onChange={(e) => updateForm({ file: e.target.files[0] || null })} disabled={pending || loading} />
       {file && <span className="material-selected-file">Đã chọn: {file.name}</span>}
-      <span>PDF có lớp văn bản · Tối đa 20 MiB và 100 trang</span>
+      <span>PDF (hỗ trợ OCR), DOCX, PPTX, TXT · Tối đa 20 MiB và 100 trang/slide</span>
       <button className="solid-button" type="submit" disabled={pending || loading}>{pending ? 'Đang gửi yêu cầu…' : 'Tải tài liệu lên'}</button>
     </form>}
     {error && <p className="error-banner" role="alert">{error}</p>}
@@ -186,7 +203,7 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
     />}
     {workspace && !canManage && !loading && currentDocument && <MaterialActions key={previewKey} document={currentDocument} downloadOnly />}
     {!(workspace && !canManage) && <div className="materials-list">{(workspace ? documents.filter((document) => document.document_id === currentDocument?.document_id) : documents).map((document) => <article key={document.document_id} className="material-row">
-      <h3>{document.title}</h3><p>{document.file_name || ''}{document.page_count ? ` · ${document.page_count} trang` : ''}</p>
+      <h3>{document.title}</h3><p>{document.file_name || ''}{document.file_type ? ` · ${document.file_type}` : ''}{document.page_count ? ` · ${document.page_count} ${document.file_type === 'PPTX' ? 'slide' : 'trang'}` : ''}{document.ocr_used ? ' · Đã OCR' : ''}</p>
       <div className="material-status-line"><strong role="status">{LABELS[document.extraction_status] || 'Chưa xử lý'}</strong>{canManage && ['EXTRACTED','READY'].includes(document.extraction_status) && <button className="outline-button" type="button" disabled={pending || loading} onClick={() => inspect(document)}>Kiểm tra trích xuất</button>}</div>
       {document.rag_ready && <p role="status">Sẵn sàng cho trợ lý AI</p>}
       {document.extraction_status === 'EXTRACTED' && ['NOT_STARTED', 'QUEUED', 'RUNNING'].includes(document.indexing_status) && <p role="status">Đang chuẩn bị học liệu cho trợ lý AI…</p>}

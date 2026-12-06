@@ -145,9 +145,20 @@ export async function apiRequest(path, options = {}) {
     }
   }
   if (response.status === 204) return null
-  if (response.ok && ['blob', 'image', 'video', 'submission', 'xlsx'].includes(responseType)) {
+  if (response.ok && ['blob', 'material', 'image', 'video', 'submission', 'xlsx'].includes(responseType)) {
     const mime = (response.headers.get('Content-Type') || '').split(';')[0]
-    const accepted = responseType === 'xlsx' ? ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'] : responseType === 'submission' ? ['application/pdf', 'image/png', 'image/jpeg'] : responseType === 'video' ? ['video/mp4', 'video/webm'] : responseType === 'image' ? ['image/png', 'image/jpeg', 'image/webp'] : ['application/pdf']
+    const accepted = responseType === 'xlsx'
+      ? ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+      : responseType === 'material'
+        ? [
+          'application/pdf',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+          'text/plain',
+        ]
+        : responseType === 'submission' ? ['application/pdf', 'image/png', 'image/jpeg']
+          : responseType === 'video' ? ['video/mp4', 'video/webm']
+            : responseType === 'image' ? ['image/png', 'image/jpeg', 'image/webp'] : ['application/pdf']
     if (!accepted.includes(mime)) throw new ApiError(502)
     return response.blob()
   }

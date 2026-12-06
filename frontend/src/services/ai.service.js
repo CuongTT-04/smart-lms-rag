@@ -14,6 +14,10 @@ export function getConversation(id, { signal, before } = {}) {
   return apiRequest(`/ai/conversations/${encodeURIComponent(id)}/${before ? `?before=${encodeURIComponent(before)}` : ''}`, { signal })
 }
 
+export function deleteConversation(id, { signal } = {}) {
+  return apiRequest(`/ai/conversations/${encodeURIComponent(id)}/`, { method: 'DELETE', signal })
+}
+
 export function sendChat(payload, { signal } = {}) {
   return apiRequest('/ai/chat/', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload), signal, timeoutMs: 150000 })

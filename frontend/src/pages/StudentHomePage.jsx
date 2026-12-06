@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useHistoryState } from '../hooks/useHistoryState'
 import { useOverlayLayer } from '../utils/overlayManager'
 import {
-  AlertCircle, ArrowLeft, BookOpen, CircleUserRound,
+  AlertCircle, ArrowLeft, BookOpen, CircleUserRound, Compass,
   DoorOpen, Home, LoaderCircle, LogOut, Menu, Sun, X,
 } from 'lucide-react'
 import { authErrorMessage } from '../services/auth.service'
@@ -12,6 +12,7 @@ import HeaderProfile from '../components/HeaderProfile'
 import { StudentEnrollmentPanel } from '../components/EnrollmentPanels'
 import StudentCourseClassrooms from '../components/StudentCourseClassrooms'
 import StudentCoursesView from '../components/StudentCoursesView'
+import StudentDiscoverCourses from '../components/StudentDiscoverCourses'
 import ClassroomWorkspace from '../components/ClassroomWorkspace'
 import StudentOverview from '../components/StudentOverview'
 import { openNotificationTarget } from '../components/notifications/notificationNavigation'
@@ -174,6 +175,7 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
         <nav aria-label="Điều hướng học viên">
           <button className={view === 'overview' ? 'active' : ''} type="button" onClick={() => navigate('overview')}><Home size={19} /> Tổng quan</button>
           <button className={view === 'courses' ? 'active' : ''} type="button" onClick={() => navigate('courses')}><BookOpen size={19} /> Khóa học của tôi</button>
+          <button className={view === 'discover' ? 'active' : ''} type="button" onClick={() => navigate('discover')}><Compass size={19} /> Tìm khóa học</button>
           <button className={view === 'join' ? 'active' : ''} type="button" onClick={() => navigate('join')}><DoorOpen size={19} /> Tham gia lớp</button>
           <button className={view === 'account' ? 'active' : ''} type="button" onClick={() => navigate('account')}><CircleUserRound size={19} /> Tài khoản</button>
         </nav>
@@ -184,7 +186,7 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
       <div ref={mainRef} className="student-main">
         <header className="student-topbar">
           <button className="icon-button mobile-menu" type="button" aria-label="Mở menu" aria-expanded={mobileNav} onClick={openMobileNav}><Menu size={22} /></button>
-          <div><span className="topbar-eyebrow">KHÔNG GIAN HỌC TẬP</span><strong>{view === 'overview' ? 'Tổng quan' : view === 'courses' ? 'Khóa học của tôi' : view === 'join' ? 'Tham gia lớp' : 'Tài khoản'}</strong></div>
+          <div><span className="topbar-eyebrow">KHÔNG GIAN HỌC TẬP</span><strong>{view === 'overview' ? 'Tổng quan' : view === 'courses' ? 'Khóa học của tôi' : view === 'discover' ? 'Tìm khóa học' : view === 'join' ? 'Tham gia lớp' : 'Tài khoản'}</strong></div>
           <HeaderProfile user={user} onAccount={() => navigate('account')} />
         </header>
 
@@ -204,6 +206,17 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
                 setError(courseErrorMessage(err))
               }} />}
               {view === 'account' && <ProfileEditor user={user} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} logoutPending={pendingLogout} onLogout={handleLogout} />}
+              {view === 'discover' && <>
+                <div hidden={!!joinedRoom}>
+                  <StudentDiscoverCourses
+                    onCoursesChanged={async () => setCourses(await listAllCourses())}
+                    onOpenClass={openJoinedClass}
+                    onJoinByCode={() => navigate('join')}
+                  />
+                </div>
+                {joinedRoom && detailLoading && <p role="status">Đang mở lớp học...</p>}
+                {joinedRoom && selectedCourse?.id === joinedRoom.course_id && <ClassroomWorkspace key={`${joinedRoom.classroom_id}:${notificationNavigation}`} canManage={false} course={selectedCourse} initialRoom={{ id: joinedRoom.classroom_id, name: joinedRoom.classroom_name }} backLabel="Tìm khóa học" onBack={backToJoinedClasses} onCourse={() => openCourse({ id: joinedRoom.course_id })} />}
+              </>}
               {view === 'join' && <>
                 <div hidden={!!joinedRoom}><StudentEnrollmentPanel onCoursesChanged={async () => setCourses(await listAllCourses())} onOpenClass={openJoinedClass} /></div>
                 {joinedRoom && detailLoading && <p role="status">Đang mở lớp học...</p>}

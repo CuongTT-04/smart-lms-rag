@@ -16,7 +16,7 @@ from .serializers import ChatRequest, ChatResponse, ChatErrorResponse, ChatFeedb
 from .serializers import (ConversationMetadata, ConversationDetail, ConversationPage, ConversationPendingResponse)
 from .serializers import SummaryTaskResponse
 from ..conversations import (send_conversation, owned_conversation, list_conversations,
-                             create_conversation, conversation_detail, metadata)
+                             create_conversation, conversation_detail, delete_conversation, metadata)
 
 
 AI_ERRORS = {code: ChatErrorResponse for code in (400, 401, 403, 404, 409, 429, 503)}
@@ -164,7 +164,7 @@ class ConversationListView(ChatView):
 
 
 class ConversationDetailView(ChatView):
-    http_method_names = ['get', 'options']
+    http_method_names = ['get', 'delete', 'options']
 
     @extend_schema(tags=['AI'], operation_id='ai_conversation_detail', responses={200: ConversationDetail, **AI_ERRORS}, summary='Lịch sử các lượt hỏi trong phiên chat',
         description='Đọc hội thoại của chính người dùng sau khi kiểm lại quyền, TEST và phiên bản tài liệu. Dùng before để đọc lượt cũ; không sinh lại kết quả đã lưu.')
@@ -179,6 +179,12 @@ class ConversationDetailView(ChatView):
         except (ValueError, TypeError) as exc:
             raise DocumentError('INVALID_REQUEST', 'Trang hội thoại không hợp lệ.', 400) from exc
         return Response(conversation_detail(request.user, conversation_id, before))
+
+    @extend_schema(tags=['AI'], operation_id='ai_conversation_delete', responses={204: None, **AI_ERRORS}, summary='Xóa phiên chat của chính người dùng',
+        description='Học viên hoặc chủ sở hữu xóa hội thoại cá nhân trong tài liệu được phép; từ chối xóa hội thoại của tài khoản khác hoặc khi phiên đang có lượt chờ xử lý.')
+    def delete(self, request, conversation_id):
+        delete_conversation(request.user, conversation_id)
+        return Response(status=204)
 
 
 class AIOperationsView(ChatView):

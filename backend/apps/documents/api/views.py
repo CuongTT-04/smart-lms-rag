@@ -21,7 +21,7 @@ from ..access import course_model, require_access, require_session_access
 from ..exceptions import DocumentError
 from ..models import KnowledgeDocument
 from ..services import upload_document, retry_ingestion, remove_document, set_publication, set_material_policy
-from ..storage import private_path
+from ..storage import CONTENT_TYPES, private_path
 from ..processors.watermark import watermarked_pdf_bytes
 
 
@@ -147,6 +147,8 @@ class CourseDocumentsView(DocumentAPIView):
                 "watermark_status":view_status(version),
                 "version_id": str(version.pk) if version else None,
                 "file_name": version.file_name if version else None,
+                "file_type": version.file_type if version else None,
+                "ocr_used": bool(version.ocr_used) if version else False,
                 "page_count": version.page_count if version else None,
                 "extraction_status": version.status if version else "NOT_STARTED",
                 "error_code": job.error_code if job else "",
@@ -169,6 +171,7 @@ class DocumentStatusView(DocumentAPIView):
         return Response({"document_id": str(document.pk), "version_id": str(version.pk),
             "extraction_status": version.status, "pipeline_status": version.status,
             "page_count": version.page_count, "file_name": version.file_name,
+            "file_type": version.file_type, "ocr_used": bool(version.ocr_used),
             "job_status": job.status if job else None, "error_code": job.error_code if job else "",
             "extracted_at": version.extracted_at, "indexed_at": version.indexed_at,
             "watermark_status":view_status(version),
@@ -289,21 +292,47 @@ class DocumentViewView(DocumentAPIView):
         protected=not self.download and document.material_policy=="PROTECTED"
         if not (self.download and manager) and (version.status not in {"EXTRACTED","READY"} or (protected and version.watermark_status!="READY")):
             raise DocumentError("VIEW_NOT_READY","View is not ready.",409)
-        key=version.watermarked_view_key if protected else version.original_storage_key
-        checksum=version.watermarked_sha256 if protected else version.checksum_sha256
-        if not key:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503)
-        try:content=private_path(key).read_bytes()
-        except OSError as exc:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503) from exc
-        if hashlib.sha256(content).hexdigest()!=checksum:raise DocumentError("VIEW_UNAVAILABLE","View checksum mismatch.",503)
-        if protected:
-            # Build from the verified clean source, never layer a viewer identity over a shared watermark.
-            try:source=private_path(version.original_storage_key).read_bytes()
-            except OSError as exc:raise DocumentError("VIEW_UNAVAILABLE","View unavailable.",503) from exc
-            if hashlib.sha256(source).hexdigest()!=version.checksum_sha256:
-                raise DocumentError("VIEW_UNAVAILABLE","Source checksum mismatch.",503)
-            identity=request.user.email.strip() or request.user.username
-            try:content=watermarked_pdf_bytes(io.BytesIO(source),document.pk,version.version_number,identity)
-            except Exception as exc:raise DocumentError("VIEW_UNAVAILABLE","Personalized view unavailable.",503) from exc
+        if self.download:
+            key = version.original_storage_key
+            checksum = version.checksum_sha256
+            if not key:
+                raise DocumentError("VIEW_UNAVAILABLE", "File unavailable.", 503)
+            try:
+                content = private_path(key).read_bytes()
+            except OSError as exc:
+                raise DocumentError("VIEW_UNAVAILABLE", "File unavailable.", 503) from exc
+            if hashlib.sha256(content).hexdigest() != checksum:
+                raise DocumentError("VIEW_UNAVAILABLE", "Source checksum mismatch.", 503)
+            response_content_type = CONTENT_TYPES.get((version.file_type or "PDF").upper(), "application/octet-stream")
+        else:
+            clean_pdf_key = version.canonical_pdf_key or version.original_storage_key
+            clean_pdf_checksum = version.canonical_pdf_sha256 if version.canonical_pdf_key else version.checksum_sha256
+            if (version.file_type or "PDF").upper() != "PDF" and not version.canonical_pdf_key:
+                raise DocumentError("VIEW_NOT_READY", "View is not ready.", 409)
+            key = version.watermarked_view_key if protected else clean_pdf_key
+            checksum = version.watermarked_sha256 if protected else clean_pdf_checksum
+            if not key:
+                raise DocumentError("VIEW_UNAVAILABLE", "View unavailable.", 503)
+            try:
+                content = private_path(key).read_bytes()
+            except OSError as exc:
+                raise DocumentError("VIEW_UNAVAILABLE", "View unavailable.", 503) from exc
+            if hashlib.sha256(content).hexdigest() != checksum:
+                raise DocumentError("VIEW_UNAVAILABLE", "View checksum mismatch.", 503)
+            if protected:
+                # Build from the verified clean PDF source, never layer a viewer identity over a shared watermark.
+                try:
+                    source = private_path(clean_pdf_key).read_bytes()
+                except OSError as exc:
+                    raise DocumentError("VIEW_UNAVAILABLE", "View unavailable.", 503) from exc
+                if hashlib.sha256(source).hexdigest() != clean_pdf_checksum:
+                    raise DocumentError("VIEW_UNAVAILABLE", "Source checksum mismatch.", 503)
+                identity = request.user.email.strip() or request.user.username
+                try:
+                    content = watermarked_pdf_bytes(io.BytesIO(source), document.pk, version.version_number, identity)
+                except Exception as exc:
+                    raise DocumentError("VIEW_UNAVAILABLE", "Personalized view unavailable.", 503) from exc
+            response_content_type = "application/pdf"
         # Reload relations: cached session/course/version/policy objects may predate a revocation during file I/O.
         request.user.refresh_from_db()
         document = self.document(request, document.pk)
@@ -319,7 +348,7 @@ class DocumentViewView(DocumentAPIView):
             raise DocumentError("DOWNLOAD_DISABLED", "Clean download is disabled.", 403)
         if not self.download and not protected and not final_manager and document.material_policy == "PROTECTED":
             raise DocumentError("SCOPE_CHANGED", "Chính sách bảo vệ học liệu đã thay đổi.", 409)
-        response=HttpResponse(content,content_type="application/pdf")
+        response = HttpResponse(content, content_type=response_content_type)
         from django.utils.http import content_disposition_header
         response["Content-Disposition"]=content_disposition_header(self.download,version.file_name)
         response["Cache-Control"]="private, no-store"

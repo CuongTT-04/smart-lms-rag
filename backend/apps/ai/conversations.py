@@ -114,6 +114,18 @@ def conversation_detail(user, conversation_id, before=None):
                 next_before=page[-1].position if len(rows)>PAGE_SIZE else None)
 
 
+def delete_conversation(user, conversation_id):
+    conversation = owned_conversation(user, conversation_id)
+    with transaction.atomic():
+        locked = ChatConversation.objects.select_for_update().filter(pk=conversation.pk, user=user).first()
+        if locked is None:
+            raise unavailable()
+        expire_turns(locked)
+        if locked.turns.filter(status='PENDING').exists():
+            raise DocumentError('CONVERSATION_BUSY', 'Phiên chat đang xử lý một câu hỏi. Vui lòng đợi.', 409)
+        locked.delete()
+
+
 def expire_turns(conversation):
     conversation.turns.filter(status='PENDING', lease_expires_at__lte=timezone.now()).update(
         status='FAILED', error_code='GENERATION_TIMEOUT', error_message='Lượt hỏi đã hết thời gian xử lý. Hãy gửi lại.',
