@@ -1,0 +1,73 @@
+group,metric,value,unit,denominator,source,note
+training,instruction_total,2000,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,instruction_train,1570,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,instruction_validation,234,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,instruction_holdout,196,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,teacher_attempts,1414,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,teacher_completed,1306,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,teacher_qa,753,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,teacher_summary_map,338,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,teacher_summary_reduce,215,records,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+training,optimizer_updates,327,updates,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.1.
+base_source,qa_points,173,points,200,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+base_source,summary_points,87,points,92,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+base_source,hint_fully_correct,17,samples,26,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+base_source,correct_refusal,22,samples,22,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+base_source,total_points,338,points,388,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob00_source,qa_points,163,points,200,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob00_source,summary_points,71,points,92,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob00_source,hint_fully_correct,21,samples,26,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob00_source,correct_refusal,22,samples,22,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob00_source,total_points,322,points,388,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob10_source,qa_points,173,points,200,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob10_source,summary_points,88,points,92,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob10_source,hint_fully_correct,22,samples,26,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob10_source,correct_refusal,22,samples,22,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+noob10_source,total_points,351,points,388,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.1. Same supplied sources; 196 executed, 194 scored; total includes partial hint points"
+benchmark,cases,480,samples,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+benchmark,qa_cases,300,samples,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+benchmark,hint_cases,90,samples,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+benchmark,summary_cases,90,samples,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+benchmark,expected_outputs,1440,outputs,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+base_rag_summary,valid,86,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+base_rag_summary,timeouts,2,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2. Original benchmark
+noob10_summary_initial,valid,69,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+noob10_summary_initial,timeouts,19,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2. Original benchmark
+noob10_summary_recheck,valid,86,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+noob10_summary_recheck,timeouts,0,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2. Recheck uses extended deadline and retries
+base_no_source_summary,format_valid,89,outputs,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2. Source coverage N/A; no document content in prompt
+base_rag_hint,draft_state_correct,33,samples,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+noob10_rag_hint,draft_state_correct,84,samples,90,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.2.
+guardrails,paired_requests,15,pairs,,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Fixed contexts; separate from live regression matrix
+guardrails_base,answerable_completed,3,cases,4,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_base,draft_state_correct,1,cases,4,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_base,correct_refusal,2,cases,2,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_base,summary_block_completed,3,cases,3,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_noob10,answerable_completed,4,cases,4,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_noob10,draft_state_correct,3,cases,4,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_noob10,correct_refusal,1,cases,2,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+guardrails_noob10,summary_block_completed,3,cases,3,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.3. Summary blocks after gateway size adjustment
+faiss,page_recall_at_5,79.38,percent,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,all_reference_pages,172,cases,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,cites_reference_page,162,cases,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,answer_keyword_coverage,59.37,percent,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,correct_decision,291,cases,300,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,correct_refusal,56,cases,60,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,false_refusal,2,cases,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss,fresh_pair_mean_seconds,19.6,seconds,30,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.4. Timing from 30 fresh pairs, excludes retrieval and model load"
+faiss,fresh_pair_p95_seconds,42.41,seconds,30,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.4. Timing from 30 fresh pairs, excludes retrieval and model load"
+faiss_rerank,page_recall_at_5,82.47,percent,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,all_reference_pages,180,cases,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,cites_reference_page,170,cases,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,answer_keyword_coverage,61.46,percent,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,correct_decision,293,cases,300,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,correct_refusal,58,cases,60,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,false_refusal,3,cases,240,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.4. Same 300 QA; source metrics on 240 answerable cases
+faiss_rerank,fresh_pair_mean_seconds,17.8,seconds,30,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.4. Timing from 30 fresh pairs, excludes retrieval and model load"
+faiss_rerank,fresh_pair_p95_seconds,34.01,seconds,30,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.4. Timing from 30 fresh pairs, excludes retrieval and model load"
+ayo_stability,accepted_cases,18,tests,18,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,"Report section 2.6. Reported final live cases, two model profiles, limited test document"
+dashboard_backend,passed,125,tests,125,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.7. Reported course/notification suite
+dashboard_frontend,passed,38,tests,38,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.7. Reported 5 files after navigation fixes
+admin_backend,passed,296,tests,297,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.8. Reported admin scope
+admin_backend,skipped,1,tests,297,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.8. Reported admin scope
+admin_frontend,passed,441,tests,441,https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit,Report section 2.8. Reported frontend at admin checkpoint

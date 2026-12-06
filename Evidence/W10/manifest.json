@@ -1,0 +1,181 @@
+{
+  "schema_version": 3,
+  "week": "W10",
+  "updated_at": "2026-12-07",
+  "status": "REPORT_SUMMARIZED_AND_LOCAL_ARTIFACTS_CHECKED",
+  "layout": [
+    "README.md",
+    "metrics.csv",
+    "test-results.txt",
+    "manifest.json",
+    "figures/"
+  ],
+  "source_checkpoint": {
+    "git_head": "2c2a082ef1444c9903352baa1eda70bc678eb3dc",
+    "working_tree": "Current task worktree; evidence additions only"
+  },
+  "objective": "Improve Ayo-Noob-1.0 and integrate model choices, rerank, student overview and admin AI quotas.",
+  "source_report": {
+    "url": "https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit",
+    "snapshot_sha256": "5b01f041b2b3f5c9f8ab8ed25c8fb15df0519d289187d51a8b48407f83e98e73",
+    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  },
+  "model_naming": {
+    "report_name": "Ayo-Noob-1.0",
+    "chart_label": "QLoRA 327",
+    "technical_run_identifiers": "Retained in original run packages"
+  },
+  "provenance": {
+    "figures": "10 unmodified embedded charts and UI images from source report; no cover logo or code/output screenshots",
+    "metrics": "Transcribed from sections 2.1–2.8; aggregate-only review for this packaging task",
+    "test_results": "Original cd81e5a log retained, with clearly identified report-sourced later checkpoints",
+    "execution": "No new training, inference or application tests performed for packaging"
+  },
+  "source_assets": [
+    {
+      "file": "figures/benchmark-hint-summary.png",
+      "source_embedded_file": "image11.png",
+      "report_section": "2.2",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/rerank-page-coverage.png",
+      "source_embedded_file": "image3.png",
+      "report_section": "2.4",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/ayo-model-selector.jpg",
+      "source_embedded_file": "image12.jpg",
+      "report_section": "2.5",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/ayo-mode-selector.jpg",
+      "source_embedded_file": "image6.jpg",
+      "report_section": "2.5",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/ayo-general-answer.jpg",
+      "source_embedded_file": "image2.jpg",
+      "report_section": "2.5",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/ayo-document-answer.jpg",
+      "source_embedded_file": "image4.jpg",
+      "report_section": "2.6",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/ayo-follow-up-source.jpg",
+      "source_embedded_file": "image10.jpg",
+      "report_section": "2.6",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/ayo-summary-range.png",
+      "source_embedded_file": "image13.png",
+      "report_section": "2.6",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/student-overview.jpg",
+      "source_embedded_file": "image5.jpg",
+      "report_section": "2.7",
+      "byte_identical": true
+    },
+    {
+      "file": "figures/admin-ai-limits.jpg",
+      "source_embedded_file": "image9.jpg",
+      "report_section": "2.8",
+      "byte_identical": true
+    }
+  ],
+  "measurement_scope": {
+    "holdout": {
+      "executed": 196,
+      "scored": 194,
+      "max_points": 388,
+      "contexts": "Supplied sources"
+    },
+    "benchmark": {
+      "cases": 480,
+      "expected_outputs": 1440,
+      "arms": [
+        "base",
+        "rag",
+        "tuned_rag"
+      ]
+    },
+    "summary_recheck": {
+      "cases": 90,
+      "changed_conditions": "Longer deadlines and retries"
+    },
+    "rerank": {
+      "qa_cases": 300,
+      "answerable_cases": 240,
+      "timing_fresh_pairs": 30
+    },
+    "guardrails": {
+      "paired_requests": 15,
+      "contexts": "Fixed"
+    }
+  },
+  "file_hash_basis": "Exact file bytes in this evidence snapshot; manifest.json excluded from its own inventory",
+  "files": {
+    "figures/admin-ai-limits.jpg": {
+      "sha256": "5433d9909b07873b7770959feb1e4b32022f95b0a65671a67e2c9e435efdf644",
+      "size_bytes": 15530
+    },
+    "figures/ayo-document-answer.jpg": {
+      "sha256": "739efdc4d2443e81aed65354830798e3920e9c525839f72be0c989b7ab9abd0c",
+      "size_bytes": 27657
+    },
+    "figures/ayo-follow-up-source.jpg": {
+      "sha256": "7631ab22b6943f68a943a87ae89a725c8e347f9440b8df9943c60d9aa0ff3166",
+      "size_bytes": 31194
+    },
+    "figures/ayo-general-answer.jpg": {
+      "sha256": "98a5ece8943331d778b0af92bb5fd45091e368c12e7a679dc87f127a345e897e",
+      "size_bytes": 27024
+    },
+    "figures/ayo-mode-selector.jpg": {
+      "sha256": "73901e000a6a68fd543de8ffdcc46d06f842c2f26aa3136d10283b8ebbcf507f",
+      "size_bytes": 26446
+    },
+    "figures/ayo-model-selector.jpg": {
+      "sha256": "62951fccb43f6665c9c1ea24e5e8063ef7e41fc3b4882b2ab9006fce6d4e9b61",
+      "size_bytes": 23926
+    },
+    "figures/ayo-summary-range.png": {
+      "sha256": "fd9940bae7ab650c19d7e657877a63fa91fd3b88da7e6994bf6f0a09c8d2cba9",
+      "size_bytes": 95546
+    },
+    "figures/benchmark-hint-summary.png": {
+      "sha256": "dc5567851a883c6e57248f207c4d3f84adb18c4865f7d4feb60b233f0ef948d2",
+      "size_bytes": 163446
+    },
+    "figures/rerank-page-coverage.png": {
+      "sha256": "bb42512a9a6ec7b5486a74e95c4f88c7b2c8278f150cc248f09c9b4e62d99deb",
+      "size_bytes": 83421
+    },
+    "figures/student-overview.jpg": {
+      "sha256": "809097e2922383a6793b57088d8f4b61b6deec9000f6c51e6c6b3d4f105b611d",
+      "size_bytes": 114996
+    },
+    "metrics.csv": {
+      "sha256": "d0f3f4202d2c95fe75de2009d27abd82c740f7a6be74bffbaf27ce1ba16a1590",
+      "size_bytes": 12906
+    },
+    "README.md": {
+      "sha256": "35c05f97a4bfcbd301548e42614e24b90d94caee568a2f3696c6d898e377dace",
+      "size_bytes": 11052
+    },
+    "test-results.txt": {
+      "sha256": "b84526ae632f5052ebcca4b4f3f65b2c333d1fb95a1301b782c225d1ccabc72c",
+      "size_bytes": 4457
+    }
+  }
+}

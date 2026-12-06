@@ -36,3 +36,13 @@ Skipped tests in this environment (5 optional real parser/inference dependency c
 - tests.ai.test_tutoring.TutoringTests.test_state_grammar_is_supported_by_actual_lmfe_when_available
 
 Note: Historical W09 evidence package (Evidence/W09/) including 2026-11-28 UI/SMTP screenshots remains unchanged.
+
+W10 report-sourced supplementary checkpoints — report snapshot retrieved 2026-12-07
+Source: https://docs.google.com/document/d/1P3P_Y3ob-tyld7tH_YkfgxKh24ZeUqNh/edit
+These entries transcribe the report. No application, GPU or regression tests were rerun for this evidence packaging task.
+
+Section 2.6: 18/18 representative live scenarios on two model profiles accepted after fixes. Scope is the test material used by Cuong and the listed dialogue/summary scenarios.
+Section 2.7: backend course/notification scope 125/125 PASS. Frontend after navigation fixes 38/38 PASS in 5 files. Desktop and 390 px layout checks are reported.
+Section 2.8: admin-related backend 297 total, 296 PASS, 1 SKIP. Frontend at the admin checkpoint 441/441 PASS; lint/build successful. Concurrent quota updates are reported as checked.
+These scope-specific checkpoints remain separate from the earlier cd81e5a regression results above. Test counts are not additive across checkpoints.
+The 15-pair model guardrails comparison in section 2.3 is separate from the earlier 36-case live API matrix.
