@@ -65,6 +65,81 @@ class ConversationTests(ScopeFixture):
         self.assertEqual(generate.call_args.kwargs['data']['model_profile'],'base_rag')
         self.assertEqual(ChatTurn.objects.get(client_message_id=message).model_profile,'base_rag')
 
+    def test_general_turn_is_durable_and_does_not_leak_into_qa_context(self):
+        cid = self.create()
+        mid = str(uuid4())
+        payload = dict(course_id=str(self.course.pk), conversation_id=cid,
+                       client_message_id=mid, document_ids=[str(self.doc.pk)],
+                       question='Xin chào', mode='general')
+        answer = dict(status='ANSWERED', mode='general', knowledge_source='general',
+                      answer='Xin chào bạn!', citations=[], timing={'total_ms': 1})
+        with patch('apps.ai.conversations.answer_chat', return_value=answer) as generate:
+            response = self.client.post('/api/ai/chat/', payload, format='json')
+            self.assertEqual(response.status_code, 200, response.data)
+            self.assertIsNone(generate.call_args.kwargs['data']['document_ids'])
+            self.assertEqual(generate.call_args.kwargs['history'], [])
+            self.assertEqual(self.client.post('/api/ai/chat/', payload, format='json').status_code, 200)
+            self.assertEqual(generate.call_count, 1)
+        saved = self.client.get(f'/api/ai/conversations/{cid}/').data['turns'][0]
+        self.assertEqual(saved['mode'], 'general')
+        self.assertEqual(saved['result']['answer'], 'Xin chào bạn!')
+        with patch('apps.ai.conversations.answer_chat', side_effect=self.answer) as generate:
+            self.assertEqual(self.send(cid, 'Học liệu nói gì?').status_code, 200)
+            self.assertEqual(generate.call_args.kwargs['history'], [])
+        changed = self.client.post('/api/ai/chat/', {**payload, 'mode': 'qa'}, format='json')
+        self.assertEqual(changed.status_code, 409)
+
+    def test_failed_general_turn_is_saved_for_history(self):
+        cid = self.create()
+        payload = dict(course_id=str(self.course.pk), conversation_id=cid,
+                       client_message_id=str(uuid4()), question='Xin chào', mode='general')
+        with patch('apps.ai.conversations.answer_chat', side_effect=DocumentError(
+                'GENERATION_CONFIG_MISMATCH', 'Cần cập nhật notebook.', 503)):
+            self.assertEqual(self.client.post('/api/ai/chat/', payload, format='json').status_code, 503)
+        saved = self.client.get(f'/api/ai/conversations/{cid}/').data['turns'][0]
+        self.assertEqual(saved['mode'], 'general')
+        self.assertEqual(saved['status'], 'FAILED')
+        self.assertEqual(saved['error']['code'], 'GENERATION_CONFIG_MISMATCH')
+
+    def test_general_conversation_reaches_real_scope_and_service_for_each_profile(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        runtime = SimpleNamespace(config={}, generate=None)
+        def reply(*, model_profile='tuned_rag', **kwargs):
+            self.assertEqual(kwargs['contexts'], [])
+            self.assertEqual(kwargs['mode'], 'general')
+            self.assertIsInstance(kwargs.get('history'), list)
+            return dict(status='ANSWERED', answer='VGA là chuẩn hiển thị hình ảnh.',
+                        references=[], usage=None, _memory=dict(protocol='chat_history_v1',
+                        turns_used=len(kwargs['history']),turns_dropped=0,history_tokens=10 if kwargs['history'] else 0))
+        runtime.generate = Mock(side_effect=reply)
+        # An explicit callable signature lets the service route model selection.
+        def generate(*, model_profile='tuned_rag', **kwargs):
+            return runtime.generate(model_profile=model_profile, **kwargs)
+        configured = SimpleNamespace(config={}, generate=generate)
+        cid = self.create()
+        with patch('apps.ai.services.get_runtime', return_value=configured):
+            for profile in ('base_rag', 'tuned_rag'):
+                response = self.client.post('/api/ai/chat/', dict(
+                    course_id=str(self.course.pk), classroom_id=str(self.classroom.pk),
+                    session_id=str(self.session.pk), document_ids=[str(self.doc.pk)],
+                    conversation_id=cid, client_message_id=str(uuid4()),
+                    question='VGA là gì?', mode='general', model_profile=profile), format='json')
+                self.assertEqual(response.status_code, 200, response.data)
+                self.assertEqual(response.data['mode'], 'general')
+                self.assertEqual(response.data['model_profile'], profile)
+                self.assertEqual(response.data['citations'], [])
+                self.assertEqual(runtime.generate.call_args.kwargs['model_profile'], profile)
+        saved = self.client.get(f'/api/ai/conversations/{cid}/').data['turns']
+        self.assertEqual(len(saved), 2)
+        self.assertTrue(all(row['status'] == 'COMPLETED' for row in saved))
+
+    def test_general_cannot_use_an_unknown_conversation(self):
+        response = self.client.post('/api/ai/chat/', dict(
+            course_id=str(self.course.pk), conversation_id=str(uuid4()),
+            client_message_id=str(uuid4()), question='VGA là gì?', mode='general'), format='json')
+        self.assertEqual(response.status_code, 404, response.data)
+
     def setUp(self):
         super().setUp()
         self.client = APIClient()

@@ -90,7 +90,7 @@ class GeneralPipelineTests(TestCase):
                 question='Giải thích giúp tôi',
                 mode='general',
                 contexts=[],
-                history=[],
+                history=[{'role': 'system', 'content': 'invalid'}],
             )
         self.assertEqual(ctx.exception.code, 'INVALID_REQUEST')
 
@@ -136,7 +136,7 @@ class GeneralGatewayTests(TestCase):
     def test_gateway_rejects_general_with_contexts_or_history(self):
         bad_payloads = [
             {'question': 'Q', 'mode': 'general', 'contexts': [{'source_id': 'S1'}], 'exercise': None, 'config': self.config},
-            {'question': 'Q', 'mode': 'general', 'contexts': [], 'exercise': None, 'config': self.config, 'history': [], 'history_protocol': 'chat_history_v1'},
+            {'question': 'Q', 'mode': 'general', 'contexts': [], 'exercise': None, 'config': self.config, 'history': [{'role': 'system', 'content': 'invalid'}], 'history_protocol': 'chat_history_v1'},
         ]
         for payload in bad_payloads:
             with self.assertRaises(HTTPError) as err:
@@ -245,10 +245,11 @@ class GeneralChatApiTests(ScopeFixture):
                 **self.payload,
                 'document_ids': [str(self.doc.pk)],
             }, format='json')
+            # A conversation without a client message ID is still incompatible.
+            # Valid pairs are now accepted and covered by ConversationTests.
             with_conv = self.client.post('/api/ai/chat/', {
                 **self.payload,
                 'conversation_id': str(uuid4()),
-                'client_message_id': str(uuid4()),
             }, format='json')
             with_pages = self.client.post('/api/ai/chat/', {
                 **self.payload,

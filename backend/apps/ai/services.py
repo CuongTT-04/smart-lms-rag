@@ -179,8 +179,15 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
                     raise DocumentError('SCOPE_CHANGED', 'Phạm vi truy cập đã thay đổi.', 409)
                 assert_scope_and_citations_live(user, scope, citations=[])
                 output = generate(runtime.generate, question=data['question'], mode='general',
-                    contexts=[], exercise=None, config=runtime.config, **model_arguments(runtime.generate,data),
+                    contexts=[], exercise=None, config=runtime.config,
+                    **({'history': history} if history is not None else {}), **model_arguments(runtime.generate,data),
                     **live_request_arguments(runtime.generate,user,data,scope,None,[]))
+                memory = None
+                if history is not None:
+                    output = dict(output)
+                    memory = output.pop('_memory', None)
+                    if not isinstance(memory, dict) or memory.get('protocol') != 'chat_history_v1':
+                        raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Cần cập nhật dịch vụ để hỗ trợ hội thoại ngoài nguồn.', 503)
                 status, answer, citations = validate_general_answer(output)
                 validate_final_scope(user, data, scope, None, [])
                 final_scope_checked = True
@@ -206,18 +213,32 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
             raise invalid_generation()
         return {'request_id': request_id, 'status': status, 'mode': 'general',
                 'knowledge_source': 'general', 'answer': answer, 'citations': [],
-                'timing': {'total_ms': round(elapsed, 3)}, **model_metadata(runtime.generate,data)}
+                'timing': {'total_ms': round(elapsed, 3)},
+                **({'memory': memory} if memory is not None else {}), **model_metadata(runtime.generate,data)}
     recovered_event = None
     contexts=[]
     memory=None
     final_scope_checked=False
     from .rag.conversation import extract_procedure_answer, is_full_procedure_question, retrieval_query
     retrieval_question=retrieval_query(data['question'],history)
+    generation_exercise = exercise
     if exercise:
-        prompt = (exercise.get('question') or {}).get('prompt', '')
-        retrieval_question = '\n'.join(filter(None, (
-            exercise['title'], prompt, exercise['description'], retrieval_question,
-        )))[:8000]
+        from .hints import select_exercise_requirement
+        requirement = select_exercise_requirement(exercise, data['question'])
+        if requirement:
+            retrieval_question = (requirement['text'] + '\n' + data['question'])[:8000]
+            # Keep the original exercise for all policy/scope checks. The model sees
+            # the selected public task so unrelated parts cannot steer its source choice.
+            generation_exercise = {**exercise, 'description': requirement['text']}
+        elif tutoring is not None and tutoring['action'] == 'practice':
+            from .rag.conversation import retrieval_query as contextual_query
+            previous = [dict(question=row['user'], answer=row['assistant']) for row in tutoring['history']]
+            retrieval_question = contextual_query(data['question'], previous)
+        else:
+            prompt = (exercise.get('question') or {}).get('prompt', '')
+            retrieval_question = '\n'.join(filter(None, (
+                exercise['title'], prompt, exercise['description'], retrieval_question,
+            )))[:8000]
     if scope.allowed_version_ids:
         runtime=runtime or get_runtime()
         try:
@@ -241,7 +262,7 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         assert_scope_and_citations_live(user, scope, citations=contexts)
         try:
             use_structured_qa=history is None and data['mode']=='qa' and exercise is None
-            arguments=dict(question=data['question'], mode=data['mode'], contexts=contexts, exercise=exercise, config=runtime.config)
+            arguments=dict(question=data['question'], mode=data['mode'], contexts=contexts, exercise=generation_exercise, config=runtime.config)
             arguments.update(model_arguments(runtime.generate,data))
             arguments.update(live_request_arguments(runtime.generate,user,data,scope,exercise,contexts))
             if history is not None:

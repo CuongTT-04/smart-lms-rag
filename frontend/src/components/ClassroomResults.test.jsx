@@ -97,7 +97,8 @@ describe('ClassroomResults', () => {
     expect(screen.getAllByText('Quá hạn').length).toBeGreaterThan(0)
     expect(screen.getByText('+1 chờ chấm')).toBeVisible()
 
-    await userEvent.selectOptions(screen.getByLabelText('Lọc trạng thái chấm điểm'), 'PENDING')
+    await userEvent.click(screen.getByRole('combobox', {name:'Lọc trạng thái chấm điểm'}))
+    await userEvent.click(screen.getByRole('option', {name:'Chờ chấm'}))
     await waitFor(() => expect(getClassroomResults).toHaveBeenLastCalledWith(
       'c1', 'r1', { grading_status: 'PENDING', page: 1 }, expect.any(AbortSignal)
     ))

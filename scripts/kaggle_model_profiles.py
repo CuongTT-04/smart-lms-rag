@@ -8,6 +8,52 @@ REQUEST_PROFILE = ContextVar('ohayo_model_profile', default='tuned_rag')
 REQUEST_DEVICE = ContextVar('ohayo_model_device', default=None)
 
 
+def freeze_for_serving(model):
+    """Normalize inference flags without replacing or updating parameter values."""
+    model.eval()
+    for parameter in model.parameters():
+        parameter.requires_grad_(False)
+    if model.training or any(parameter.requires_grad for parameter in model.parameters()):
+        raise RuntimeError('Khong the dua model ve che do suy luan dong bang.')
+
+
+@contextmanager
+def inference_adapter_disabled(model):
+    # PEFT may re-enable requires_grad when restoring the active adapter.
+    freeze_for_serving(model)
+    try:
+        with model.disable_adapter():
+            freeze_for_serving(model)
+            yield
+    finally:
+        freeze_for_serving(model)
+
+
+def profile_public_config(service, token):
+    import json
+    from urllib.request import Request, urlopen
+    if service['thread_alive']():
+        with urlopen(Request('http://127.0.0.1:8765/health',
+                    headers={'Authorization':'Bearer '+token}), timeout=10) as response:
+            service['last_public_config'] = json.load(response)['config']
+    if 'last_public_config' not in service:
+        raise RuntimeError('Khong tim thay cau hinh dich vu da xac minh.')
+    return service['last_public_config']
+
+
+def pause_profile_service(service):
+    server = service['server']
+    if service['thread_alive']():
+        server.shutdown()
+    try:
+        idle = server.wait_idle(timeout=15)
+    finally:
+        server.server_close()
+        service['paused'] = True
+    if not idle:
+        raise RuntimeError('Dang doi yeu cau cu. Doi hoan tat roi chay lai cell; khong restart GPU.')
+
+
 class ProfileReplica:
     def __init__(self, pipelines, disable_adapter, validate):
         if set(pipelines) != set(PROFILES):
@@ -184,9 +230,9 @@ def install_profiles(notebook, bundle, gateway_source, signature):
     if not api_token:
         from kaggle_secrets import UserSecretsClient
         api_token = UserSecretsClient().get_secret('OHAYO_INFERENCE_TOKEN')
-    with urlopen(Request('http://127.0.0.1:8765/health',
-                        headers={'Authorization':'Bearer '+api_token}), timeout=10) as response:
-        public = json.load(response)['config']
+    public = profile_public_config(service, api_token)
+    # Stop admission and wait for existing calls before touching inference flags.
+    pause_profile_service(service)
     original_ids = [id(p._runtime[0]) for p in providers]
     alias = 'ohayo_profiles_'+signature[:12]
     root = Path('/kaggle/working')/alias
@@ -199,8 +245,7 @@ def install_profiles(notebook, bundle, gateway_source, signature):
     for original in providers:
         config = base_module.ModelConfig(**asdict(original.config))
         model, tokenizer, torch = original._runtime
-        if model.training or any(p.requires_grad for p in model.parameters()):
-            raise RuntimeError('Model phai o che do eval va dong bang trong so.')
+        freeze_for_serving(model)
         # Verify saved adapter/config, then attach views to the SAME loaded tensors.
         adapters.validate_adapter(original.adapter_path, original.adapter_sha256, config)
         adapters.check_active_adapter(model)
@@ -223,7 +268,7 @@ def install_profiles(notebook, bundle, gateway_source, signature):
             elif (not layers or any(not layer.disable_adapters or layer.merged_adapters for layer in layers)):
                 raise RuntimeError('Base request still has an active or merged adapter')
 
-        replica = ProfileReplica(views, model.disable_adapter, validate)
+        replica = ProfileReplica(views, lambda model=model: inference_adapter_disabled(model), validate)
         # Real state preflight, no new model allocation and no generation here.
         with replica.using('base_rag'):
             pass
@@ -244,11 +289,6 @@ def install_profiles(notebook, bundle, gateway_source, signature):
             gateway_sha256=hashlib.sha256(code.encode()).hexdigest(), extension_sha256=signature,
             base_equivalence='ADAPTER_DISABLED_NOT_INDEPENDENT_RELOAD_TEST')
 
-    # Stop admissions before waiting: an old request cannot overlap a new replica lock.
-    old_server.shutdown()
-    if not old_server.wait_idle(timeout=15):
-        raise RuntimeError('Gateway dang dung de doi yeu cau cu. Doi hoan tat roi chay lai cell; model van duoc giu.')
-    old_server.server_close()
     try:
         server = gateway['start_gateway'](replicas, api_token, public,
             identity_provider=identity, handler_wrapper=profile_handler)
@@ -262,7 +302,7 @@ def install_profiles(notebook, bundle, gateway_source, signature):
             identity_provider=notebook.get('_ohayo_serving_identity'))
         service.update(server=restored, thread_alive=restored.service_thread.is_alive)
         raise
-    service.update(server=server, thread_alive=server.service_thread.is_alive, profile_signature=signature)
+    service.update(server=server, thread_alive=server.service_thread.is_alive, profile_signature=signature, paused=False)
     state = dict(service=service, replicas=replicas, config=public, token=api_token, signature=signature,
                  model_objects_preserved=True)
     notebook['_ohayo_profile_state'] = state

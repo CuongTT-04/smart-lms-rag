@@ -21,6 +21,10 @@ def document_error(error):
 def generate_answer(*,question,mode,contexts,exercise,config,history=None,tutoring=None,model_profile='tuned_rag',before_request=None):
     try:
         provider=RemoteModelProvider(config,model_profile=model_profile,before_request=before_request)
+        if mode == 'hint' and tutoring is not None:
+            from .rag.natural_tutoring import generate
+            return generate(provider, question=question, contexts=contexts,
+                            exercise=visible_exercise(exercise), tutoring=tutoring).to_dict()
         pipeline=RAGPipeline(provider,GenerationConfig(model=provider.config,prompt_version=config['prompt_version'],
                                                      temperature=config['temperature']))
         result=pipeline.generate_answer(question=question,mode=mode,contexts=contexts,exercise=visible_exercise(exercise),

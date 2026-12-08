@@ -1,3 +1,4 @@
+import CustomSelect from './CustomSelect'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BarChart3, Download, LoaderCircle, RefreshCw, Search } from 'lucide-react'
 import { courseErrorMessage, exportClassroomResults, getClassroomResults } from '../services/course.service'
@@ -130,12 +131,12 @@ export default function ClassroomResults({ courseId, roomId, canManage = true })
           onChange={(e) => { setQ(e.target.value); setPage(1) }}
         />
       </label>}
-      <select aria-label="Lọc trạng thái nộp bài" value={submissionStatus} onChange={(e) => { setSubmissionStatus(e.target.value); setPage(1) }}>
+      <CustomSelect aria-label="Lọc trạng thái nộp bài" value={submissionStatus} onChange={(e) => { setSubmissionStatus(e.target.value); setPage(1) }}>
         {SUBMISSION_OPTIONS.map(([val, label]) => <option key={val} value={val}>{label}</option>)}
-      </select>
-      <select aria-label="Lọc trạng thái chấm điểm" value={gradingStatus} onChange={(e) => { setGradingStatus(e.target.value); setPage(1) }}>
+      </CustomSelect>
+      <CustomSelect aria-label="Lọc trạng thái chấm điểm" value={gradingStatus} onChange={(e) => { setGradingStatus(e.target.value); setPage(1) }}>
         {GRADING_OPTIONS.map(([val, label]) => <option key={val} value={val}>{label}</option>)}
-      </select>
+      </CustomSelect>
     </div>
 
     {error && <div className="error-banner" role="alert">{error}</div>}

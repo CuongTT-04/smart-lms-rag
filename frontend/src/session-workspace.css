@@ -56,12 +56,12 @@
 .session-assistant-panel .class-assistant-scope > svg { flex-shrink: 0; }
 .session-assistant-panel .class-assistant-scope > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-assistant-panel .ai-exercise-scope { align-items: flex-start; gap: 10px; padding-block: 14px; }
-.ai-exercise-scope > svg { margin-top: 3px; }
-.ai-exercise-scope > div { display: grid; gap: 4px; min-width: 0; }
+.ai-exercise-scope > div { display: grid; gap: 6px; min-width: 0; width: 100%; }
 .ai-exercise-scope strong { color: #285743; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .ai-exercise-scope small { color: #526f5f; font-size: 12px; }
 .ai-exercise-scope p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 2px 0 0; color: #526f5f; font-size: 12px; line-height: 1.6; }
-.ai-exercise-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 16px; }
+.ai-exercise-heading { display: flex; align-items: baseline; gap: 8px; line-height: 1.4; }
+.ai-exercise-heading svg { flex-shrink: 0; position: relative; top: 2px; }
 .ai-exercise-heading button { padding: 0; border: 0; background: transparent; color: #285743; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .session-assistant-panel { transform-origin: top right; transition: transform 240ms cubic-bezier(.2,.75,.25,1), opacity 200ms ease, visibility 240ms; }
 .session-assistant-panel.is-closed { transform: translateY(-8px) scale(.94); opacity: 0; visibility: hidden; pointer-events: none; }
@@ -87,3 +87,39 @@
 }
 @media (prefers-reduced-motion: reduce) { .session-layout, .session-sidebar-slot, .session-content-sidebar { transition: none; } }
 @media (prefers-reduced-motion: reduce) { .session-sidebar-section, .session-section-content, .session-category-chevron { transition: none; } }
+
+
+/* Ayo role selector shares the header with the brand and existing chat actions. */
+.session-assistant-identity { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.session-assistant-brand { display: inline-flex; align-items: center; gap: 8px; color: #315c45; min-width: 0; }
+.session-assistant-brand .ayo-avatar { flex-shrink: 0; }
+.session-assistant-brand strong { white-space: nowrap; font-size: 21px; letter-spacing: .02em; }
+.session-assistant-type { flex-shrink: 0; min-width: 0; }
+.session-assistant-type .custom-select-trigger { min-height: 32px; width: auto; max-width: 148px; gap: 6px; padding: 6px 9px; border-radius: 9px; border: 1px solid #d5e3d9; background: #f5f9f6; color: #315c45; font-size: 12px; font-weight: 600; }
+.session-assistant-view { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.session-assistant-view[hidden] { display: none; }
+@media (max-width: 440px) {
+  .session-assistant-brand strong { font-size: 17px; letter-spacing: 0; }
+  .session-assistant-brand .ayo-avatar { width: 30px; height: 30px; }
+  .session-assistant-heading-actions { align-self: flex-start; }
+  .session-assistant-identity { column-gap: 7px; }
+}
+
+.ai-usage { position: relative; flex-shrink: 0; }
+.ai-usage-trigger { width: 30px; height: 30px; color: #527462; }
+.ai-usage-trigger[aria-expanded="true"] { background: #e8f2ec; color: #285743; }
+.ai-usage-panel { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; width: min(290px, calc(100vw - 48px)); box-sizing: border-box; padding: 16px; border: 1px solid #d4e3da; border-radius: 14px; background: #fff; color: #315c45; box-shadow: 0 12px 32px #193f3226; font-size: 13px; }
+.ai-usage-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ai-usage-heading strong { font-size: 15px; }
+.ai-usage-panel p { margin: 10px 0; line-height: 1.6; }
+.ai-usage-panel .ai-usage-caption { margin-top: 4px; color: #788d81; font-size: 12px; }
+.ai-usage-count { display: grid; gap: 4px; margin-block: 14px; }
+.ai-usage-count strong { font-size: 27px; line-height: 1.3; }
+.ai-usage-count span { color: #6b8476; font-size: 12px; }
+.ai-usage-panel progress { display: block; width: 100%; height: 7px; accent-color: #4f816b; }
+.ai-usage-panel .ai-usage-note { color: #788d81; font-size: 12px; }
+.ai-usage-refresh { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 4px 0; color: #315c45; font: inherit; cursor: pointer; }
+.ai-usage-refresh:disabled { opacity: .6; cursor: wait; }
+
+.session-assistant-controls { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ai-usage-panel { max-height: min(440px, calc(100dvh - 190px)); overflow-y: auto; }

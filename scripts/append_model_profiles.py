@@ -11,8 +11,10 @@ CELL_ID = 'ohayo-model-profiles-v1'
 
 def source_bundle():
     files = [ROOT/'backend/apps/__init__.py', ROOT/'backend/apps/ai/__init__.py']
+    files.append(ROOT/'backend/apps/ai/completion_gateway.py')
     for directory in ('providers', 'prompts', 'rag'):
-        files.extend(sorted((ROOT/'backend/apps/ai'/directory).glob('*.py')))
+        files.extend(path for path in sorted((ROOT/'backend/apps/ai'/directory).glob('*.py'))
+                     if path.name != 'natural_tutoring.py')
     payloads = {path.relative_to(ROOT).as_posix():path.read_text(encoding='utf-8') for path in files}
     return dict(files=payloads, manifest=dict(files={name:hashlib.sha256(text.encode()).hexdigest()
                                                    for name,text in payloads.items()}))

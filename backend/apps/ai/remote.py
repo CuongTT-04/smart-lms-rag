@@ -15,7 +15,7 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def summarize_step(*, phase, records, config):
+def summarize_step(*, phase, records, config, model_profile='tuned_rag'):
     """One bounded map/reduce operation; callers persist progress between requests."""
     try:
         url = os.environ['AI_INFERENCE_URL'].rstrip('/')
@@ -25,12 +25,17 @@ def summarize_step(*, phase, records, config):
                 or parsed.query or parsed.fragment or parsed.path or len(token) < 32):
             raise ValueError('Invalid configuration')
         request = Request(url + '/summary', data=json.dumps(dict(phase=phase, records=records, config=config)).encode(),
-            headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': '1'})
+            headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json',
+                     'ngrok-skip-browser-warning': '1', 'X-OHAYO-Model-Profile': model_profile})
         with build_opener(NoRedirect()).open(request, timeout=min(config['timeout_seconds'] + 15, 100)) as response:
+            if model_profile == 'base_rag' and response.headers.get('X-OHAYO-Model-Profile') != model_profile:
+                raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Notebook chưa hỗ trợ tóm tắt bằng Qwen gốc.', 503)
             raw = response.read(131073)
         if len(raw) > 131072:
             raise ValueError('Oversized summary')
         return json.loads(raw)
+    except DocumentError:
+        raise
     except HTTPError as error:
         if error.code in (404, 409):
             raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Notebook chưa hỗ trợ tóm tắt mạch lạc hoặc cấu hình chưa khớp. Cần import notebook mới.', 503) from error
@@ -57,8 +62,14 @@ def summarize_step(*, phase, records, config):
         raise DocumentError('GENERATION_UNAVAILABLE', 'Không kết nối được dịch vụ tóm tắt.', 503) from error
 
 
-def generate_answer(*, question, mode, contexts, exercise, config, history=None, tutoring=None):
+def generate_answer(*, question, mode, contexts, exercise, config, history=None, tutoring=None, model_profile='tuned_rag', before_request=None):
+    if mode == 'hint' and tutoring is not None:
+        from .natural_hints import generate_hint
+        return generate_hint(question=question, contexts=contexts, exercise=exercise, config=config,
+                             tutoring=tutoring, model_profile=model_profile, before_request=before_request)
     try:
+        if before_request is not None:
+            before_request()
         url = os.environ['AI_INFERENCE_URL'].rstrip('/')
         parsed = urlsplit(url)
         token = os.environ['AI_INFERENCE_TOKEN']
@@ -73,8 +84,10 @@ def generate_answer(*, question, mode, contexts, exercise, config, history=None,
         body = json.dumps(payload).encode('utf-8')
         request = Request(url + '/generate', data=body, headers={
             'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json',
-            'ngrok-skip-browser-warning': '1'})
+            'ngrok-skip-browser-warning': '1', 'X-OHAYO-Model-Profile': model_profile})
         with build_opener(NoRedirect()).open(request, timeout=min(config['timeout_seconds'] + 15, 100)) as response:
+            if model_profile == 'base_rag' and response.headers.get('X-OHAYO-Model-Profile') != model_profile:
+                raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Notebook chưa hỗ trợ chuyển sang Qwen gốc.', 503)
             raw = response.read(1024 * 1024 + 1)
         if len(raw) > 1024 * 1024:
             raise ValueError('Oversized response')
@@ -121,6 +134,8 @@ def generate_answer(*, question, mode, contexts, exercise, config, history=None,
         if (exc.code, remote) in errors:
             raise DocumentError(*errors[(exc.code, remote)]) from exc
         if exc.code == 400:
+            if remote == 'INVALID_REQUEST' and mode == 'general':
+                raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Notebook đang chạy chưa hỗ trợ kiến thức tổng quát. Cần cập nhật cell dịch vụ.', 503) from exc
             if remote == 'INVALID_REQUEST':
                 raise DocumentError('INVALID_REQUEST', 'Yêu cầu không phù hợp với chính sách trợ lý.', 400) from exc
             if (history is not None or tutoring is not None) and remote in (None, 'UNSUPPORTED_FIELDS'):

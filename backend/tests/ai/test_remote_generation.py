@@ -21,24 +21,19 @@ class RemoteTests(SimpleTestCase):
                 self.assertEqual((caught.exception.code, caught.exception.status), ('GENERATION_TIMEOUT', 503))
                 self.assertNotIn('PRIVATE', caught.exception.message)
 
-    @patch.dict(os.environ, {'AI_INFERENCE_URL': 'https://example.test', 'AI_INFERENCE_TOKEN': 'x'*40})
+    @patch('apps.ai.natural_hints.generate_hint')
     @patch('apps.ai.remote.build_opener')
-    def test_tutoring_is_forwarded_and_old_gateway_is_reported_as_config_mismatch(self, build):
-        tutoring = dict(action='practice', step=2, history=[])
-        build.return_value.open.return_value = io.BytesIO(json.dumps(dict(
-            output=dict(status='ANSWERED', answer='Đọc lại [1].', references=[dict(label=1, source_id='S1')], usage=None),
-            used_source_ids=['S1'])).encode())
-        args = dict(question='Bản nháp', mode='hint', contexts=[dict(source_id='S1')], exercise={},
-            config=dict(timeout_seconds=30), tutoring=tutoring)
-        result = generate_answer(**args)
-        payload = json.loads(build.return_value.open.call_args.args[0].data)
-        self.assertEqual(payload['question'], 'Bản nháp')
-        self.assertEqual(payload['tutoring'], tutoring)
-        self.assertEqual(result['answer'], 'Đọc lại [1].')
-        build.return_value.open.side_effect = HTTPError('https://example.test/generate', 400, 'Bad request', {}, io.BytesIO(b'{}'))
-        with self.assertRaises(DocumentError) as error:
-            generate_answer(**args)
-        self.assertEqual(error.exception.code, 'GENERATION_CONFIG_MISMATCH')
+    def test_tutoring_is_generated_by_backend_and_preserves_model_selection(self, build, generate):
+        tutoring=dict(action='practice',step=1,history=[])
+        expected=dict(status='ANSWERED',answer='Gợi ý cụ thể [1].',references=[dict(label=1,source_id='S1')],usage=None)
+        generate.return_value=expected
+        result=generate_answer(question='Em cần hiểu ý này.',mode='hint',contexts=[dict(source_id='S1')],
+            exercise={},config=dict(timeout_seconds=30),tutoring=tutoring,model_profile='base_rag')
+        self.assertEqual(result,expected)
+        self.assertEqual(generate.call_args.kwargs['model_profile'],'base_rag')
+        self.assertEqual(generate.call_args.kwargs['tutoring'],tutoring)
+        build.assert_not_called()
+
     def call(self):
         return generate_answer(question='Q', mode='qa', contexts=[{'source_id': 'S1'}],
                                exercise=None, config={'timeout_seconds': 30})
@@ -120,3 +115,48 @@ class RemoteTests(SimpleTestCase):
             with self.assertRaises(DocumentError) as caught: self.call()
             self.assertEqual(caught.exception.code,code)
             self.assertNotIn('PRIVATE',str(caught.exception))
+
+    @patch.dict(os.environ, {'AI_INFERENCE_URL': 'https://example.test', 'AI_INFERENCE_TOKEN': 'x'*40})
+    @patch('apps.ai.remote.build_opener')
+    def test_legacy_general_rejection_is_actionable_configuration_error(self, build):
+        build.return_value.open.side_effect = HTTPError('https://example.test/generate', 400, 'error', {},
+            io.BytesIO(json.dumps({'code': 'INVALID_REQUEST'}).encode()))
+        with self.assertRaises(DocumentError) as caught:
+            generate_answer(question='Xin chào', mode='general', contexts=[], exercise=None,
+                            config={'timeout_seconds': 30})
+        self.assertEqual(caught.exception.code, 'GENERATION_CONFIG_MISMATCH')
+
+    @patch.dict(os.environ, {'AI_INFERENCE_URL': 'https://example.test', 'AI_INFERENCE_TOKEN': 'x'*40})
+    @patch('apps.ai.remote.build_opener')
+    def test_base_selection_requires_gateway_acknowledgement(self, build):
+        from unittest.mock import MagicMock
+        reply = MagicMock()
+        reply.__enter__.return_value = reply
+        reply.headers = {}
+        reply.read.return_value = json.dumps({'output': {'references': []}, 'used_source_ids': []}).encode()
+        build.return_value.open.return_value = reply
+        arguments = dict(question='Xin chào', mode='general', contexts=[], exercise=None,
+                         config={'timeout_seconds': 30}, model_profile='base_rag')
+        with self.assertRaises(DocumentError) as caught:
+            generate_answer(**arguments)
+        self.assertEqual(caught.exception.code, 'GENERATION_CONFIG_MISMATCH')
+        reply.headers = {'X-OHAYO-Model-Profile': 'base_rag'}
+        self.assertEqual(generate_answer(**arguments), {'references': []})
+        self.assertEqual(build.return_value.open.call_args.args[0].get_header('X-ohayo-model-profile'), 'base_rag')
+
+    @patch.dict(os.environ, {'AI_INFERENCE_URL': 'https://example.test', 'AI_INFERENCE_TOKEN': 'x'*40})
+    @patch('apps.ai.remote.build_opener')
+    def test_summary_routes_selected_profile_and_checks_acknowledgement(self, build):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.headers = {}
+        response.read.return_value = b'{"paragraphs":[]}'
+        build.return_value.open.return_value = response
+        arguments = dict(phase='map', records=[], config={'timeout_seconds': 30}, model_profile='base_rag')
+        with self.assertRaises(DocumentError) as caught:
+            summarize_step(**arguments)
+        self.assertEqual(caught.exception.code, 'GENERATION_CONFIG_MISMATCH')
+        response.headers = {'X-OHAYO-Model-Profile': 'base_rag'}
+        self.assertEqual(summarize_step(**arguments), {'paragraphs': []})
+        self.assertEqual(build.return_value.open.call_args.args[0].get_header('X-ohayo-model-profile'), 'base_rag')

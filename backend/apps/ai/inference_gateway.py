@@ -113,13 +113,15 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                     self.reply(200, {'ready': not draining, 'busy': count == len(pipelines),
                         'replicas': len(pipelines), 'in_flight': count, 'config': public_config,
                         **identity,
-                        'capabilities': ['diagnosed_hint_v1', 'staged_hint_v1', 'chat_history_v1', 'general_knowledge_v1', 'validation_details_v1', 'citation_retry_v1', 'inline_citations_v1', 'structured_citations_v1', 'qa_completeness_v1', 'qa_atomic_evidence_v1', 'qa_source_descriptions_v1', 'qa_source_selection_v1', 'coherent_summary_v1', 'summary_topic_paragraphs_v1', 'summary_validation_details_v1', 'summary_text_grammar_v1', 'summary_json_quotes_v1']})
+                        'capabilities': ['completion_v1', 'legacy_generate_v1', 'diagnosed_hint_v1', 'staged_hint_v1', 'chat_history_v1', 'general_knowledge_v1', 'general_history_v1', 'validation_details_v1', 'citation_retry_v1', 'inline_citations_v1', 'structured_citations_v1', 'qa_completeness_v1', 'qa_atomic_evidence_v1', 'qa_source_descriptions_v1', 'qa_source_selection_v1', 'coherent_summary_v1', 'summary_topic_paragraphs_v1', 'summary_validation_details_v1', 'summary_text_grammar_v1', 'summary_json_quotes_v1']})
                 else:
                     self.reply(404, {'code': 'NOT_FOUND'})
 
         def do_POST(self):
             if not self.authorized():
                 return
+            if self.path == '/completion':
+                return self.completion_request()
             if self.path == '/summary':
                 return self.summary_request()
             if self.path != '/generate':
@@ -142,7 +144,7 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                 has_history = 'history' in data or 'history_protocol' in data
                 if has_history:
                     from apps.ai.rag.conversation import validate_history
-                    if data.get('history_protocol') != 'chat_history_v1' or data.get('mode') != 'qa' or data.get('exercise') is not None:
+                    if data.get('history_protocol') != 'chat_history_v1' or data.get('mode') not in ('qa', 'general') or data.get('exercise') is not None:
                         raise ValueError('Invalid memory protocol')
                     try:
                         validate_history(data.get('history'))
@@ -154,7 +156,7 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                         or data['mode'] not in ('qa', 'hint', 'general') or not isinstance(data['contexts'], list)
                         or len(data['contexts']) > 100):
                     raise ValueError('Invalid request')
-                if data['mode'] == 'general' and (data['contexts'] or data['exercise'] is not None or has_history or 'tutoring' in data):
+                if data['mode'] == 'general' and (data['contexts'] or data['exercise'] is not None or 'tutoring' in data):
                     raise ValueError('Invalid general mode request')
                 exercise = public_exercise(data['exercise'])
             except (ValueError, TypeError, KeyError, UnicodeError):
@@ -194,6 +196,74 @@ def start_gateway(pipeline, token, public_config, *, port=8765, identity_provide
                 self.reply(400 if safe == 'INVALID_REQUEST' else 503, payload)
             finally:
                 locks[index].release()
+
+        def completion_request(self):
+            # Share the SAME admission locks and replica objects as legacy chat/summary.
+            from dataclasses import asdict
+            import re
+            from apps.ai.completion_gateway import PROTOCOL, compute_config, prompt_digest, validate_options
+            try:
+                config = compute_config(public_config)
+            except (KeyError, TypeError):
+                return self.reply(409, {'code': 'CONFIG_MISMATCH'})
+            replicas = pipelines
+            try:
+                length=int(self.headers.get('Content-Length','0'))
+                if self.headers.get('Transfer-Encoding') or not 0<length<=1024*1024:
+                    return self.reply(413,{'code':'REQUEST_TOO_LARGE'})
+                data=json.loads(self.rfile.read(length))
+                if not isinstance(data,dict) or set(data)!={'protocol','action','model_profile','messages','prompt_sha256','config','options'}:
+                    raise ValueError('Invalid fields')
+                if data['protocol']!=PROTOCOL or data['action'] not in ('count_tokens','generate'):
+                    raise ValueError('Invalid protocol/action')
+                if data['model_profile']!=self.headers.get('X-OHAYO-Model-Profile','tuned_rag') or data['model_profile'] not in ('base_rag','tuned_rag'):
+                    raise ValueError('Invalid model profile')
+                if data['model_profile']!='tuned_rag' and handler_wrapper is None:
+                    raise ValueError('Model switching is not installed')
+                if data['config']!=config:return self.reply(409,{'code':'CONFIG_MISMATCH'})
+                messages=data['messages']
+                if not isinstance(messages,list) or not 1<=len(messages)<=66 or len(json.dumps(messages))>800000:
+                    raise ValueError('Invalid messages')
+                # Validate the transport shape; the trusted BE supplies the policy text.
+                from apps.ai.providers.local import LocalModelProvider
+                LocalModelProvider._messages(messages)
+                if prompt_digest(messages)!=data['prompt_sha256']:raise ValueError('Changed messages')
+                options=validate_options(data['options'],config)
+                if data['action']=='count_tokens' and options:raise ValueError('Count does not accept generation options')
+            except (ValueError,TypeError,KeyError,UnicodeError,re.error):
+                return self.reply(400,{'code':'INVALID_REQUEST'})
+            except Exception:
+                return self.reply(400,{'code':'INVALID_REQUEST'})
+            index=acquire()
+            if index is None:return self.reply(429,{'code':'GENERATION_BUSY'})
+            try:
+                provider=replicas[index].provider
+                receipt=dict(protocol=PROTOCOL,prompt_sha256=data['prompt_sha256'],model_profile=data['model_profile'],
+                             model_id=provider.config.model_id,revision=provider.config.revision,device=provider.config.device)
+                result=dict(protocol=PROTOCOL,action=data['action'],receipt=receipt)
+                if data['action']=='count_tokens':
+                    count=provider.count_tokens(messages)
+                    if type(count) is not int or not 0<count<=config['max_input_tokens']:
+                        raise ValueError('Invalid token count')
+                    result['count']=count
+                else:
+                    output=provider.generate(messages,**options)
+                    if (output.model_id!=config['model'] or output.revision!=config['revision']
+                            or output.config_hash!=provider.config.fingerprint() or output.finish_reason!='eos'
+                            or not isinstance(output.text,str) or len(output.text)>131072
+                            or type(output.usage.input_tokens) is not int or type(output.usage.output_tokens) is not int
+                            or not 0<output.usage.input_tokens<=config['max_input_tokens']
+                            or not 0<output.usage.output_tokens<=options.get('max_new_tokens',config['max_output_tokens'])):
+                        raise ValueError('Invalid model output')
+                    result['output']=asdict(output)
+                self.reply(200,result)
+            except Exception as error:
+                code=getattr(error,'code','GENERATION_UNAVAILABLE')
+                safe=code if code in {'TOKEN_LIMIT_EXCEEDED','INVALID_REQUEST','INVALID_GENERATION','EMPTY_OUTPUT',
+                     'GENERATION_TIMEOUT','OUTPUT_LIMIT_REACHED','INCOMPLETE_GENERATION','OUT_OF_MEMORY'} else 'GENERATION_UNAVAILABLE'
+                self.reply(400 if safe in ('TOKEN_LIMIT_EXCEEDED','INVALID_REQUEST') else 503,{'code':safe})
+            finally:locks[index].release()
+
 
         def summary_request(self):
             try:

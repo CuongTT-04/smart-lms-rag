@@ -49,6 +49,45 @@ class ChatServiceTests(ScopeFixture):
         self.assertLessEqual(len(query), 8000)
         self.assertNotIn('PRIVATE_TEACHER_HINT', query)
 
+    def test_hint_ordinal_focuses_retrieval_and_model_without_changing_policy_exercise(self):
+        description = '1. Chủ đề đầu tiên.\n2. So sánh hai quy trình xử lý.\n3. Phân tích ứng dụng thực tiễn.'
+        assessment = Assessment.objects.create(session=self.session, kind='TEXT', mode='PRACTICE',
+            title='Bài nhiều yêu cầu', description=description, hint='PRIVATE_TEACHER_HINT',
+            due_at=timezone.now()+timedelta(days=1), is_published=True)
+        self.data.update(mode='hint', question='Yêu cầu thứ 2 tôi xem trang nào?', assessment_id=str(assessment.pk))
+        self.call()
+        query = self.retrieval.call_args.args[1]
+        self.assertIn('So sánh hai quy trình xử lý.', query)
+        self.assertNotIn('Chủ đề đầu tiên', query)
+        self.assertNotIn('ứng dụng thực tiễn', query)
+        selected = self.runtime.generate.call_args.kwargs['exercise']
+        self.assertEqual(selected['description'], 'So sánh hai quy trình xử lý.')
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.description, description)
+
+    def test_task_selector_resolves_words_and_does_not_guess_missing_task(self):
+        from apps.ai.hints import select_exercise_requirement
+        exercise = dict(kind='TEXT', description='1) Phân tích khái niệm.\n2) Đối chiếu đặc điểm.\n3) Nêu vai trò.\n\nViết ngắn gọn.')
+        for question in ('Đọc yêu cầu thứ hai của đề ở đâu?', 'Tìm tài liệu cho ý số 2.', 'Câu 2 cần đọc mục nào?'):
+            self.assertEqual(select_exercise_requirement(exercise, question), dict(number=2, text='Đối chiếu đặc điểm.'))
+        self.assertEqual(select_exercise_requirement(exercise, 'Yêu cầu thứ ba là gì?')['text'], 'Nêu vai trò.')
+        self.assertIsNone(select_exercise_requirement(exercise, 'Tôi nên đọc tài liệu ở đâu?'))
+        self.assertIsNone(select_exercise_requirement(exercise, 'Tôi cần làm cả ba yêu cầu.'))
+        with self.assertRaises(DocumentError):
+            select_exercise_requirement(exercise, 'Yêu cầu thứ 4 đọc ở đâu?')
+        with self.assertRaises(DocumentError):
+            select_exercise_requirement(dict(kind='TEXT', description='Đề không đánh số.'), 'Yêu cầu thứ hai là gì?')
+
+    def test_concrete_hint_question_does_not_inherit_unrelated_exercise_topic(self):
+        assessment=Assessment.objects.create(session=self.session,kind='TEXT',mode='PRACTICE',
+            title='So sánh phương pháp',description='Nội dung một chủ đề khác.',
+            due_at=timezone.now()+timedelta(days=1),is_published=True)
+        self.data.update(mode='hint',question='Chủ nghĩa duy vật được trình bày ở đâu?',assessment_id=str(assessment.pk))
+        answer_chat(user=self.student,data=self.data,runtime=self.runtime,request_id=str(uuid4()),
+            tutoring=dict(action='practice',step=0,history=[]))
+        self.assertEqual(self.retrieval.call_args.args[1],self.data['question'])
+        self.assertNotIn(assessment.description,self.retrieval.call_args.args[1])
+
     def test_followups_are_optional_and_do_not_add_a_generation_call(self):
         self.hit['text'] = 'b) Đối tượng của triết học\nNguồn hiện tại.'
         result = self.call()

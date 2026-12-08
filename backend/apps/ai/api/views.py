@@ -187,6 +187,18 @@ class ConversationDetailView(ChatView):
         return Response(status=204)
 
 
+class AIModelsView(ChatView):
+    http_method_names = ['get', 'options']
+
+    @extend_schema(tags=['AI'], operation_id='ai_models', summary='Danh mục và trạng thái mô hình AI',
+                   responses={200: OpenApiTypes.OBJECT, **AI_ERRORS})
+    def get(self, request):
+        from apps.documents.access import refresh_live_user
+        from ..model_catalog import model_catalog
+        refresh_live_user(request.user)
+        return Response(model_catalog())
+
+
 class AIOperationsView(ChatView):
     http_method_names = ['get', 'options']
 
@@ -203,3 +215,12 @@ class AIOperationsView(ChatView):
             raise DocumentError('FORBIDDEN', 'Chỉ quản trị viên được xem vận hành AI.', 403)
         from ..operations import operations_snapshot
         return Response(operations_snapshot())
+
+
+class AIUsageView(ChatView):
+    http_method_names = ['get', 'head', 'options']
+
+    @extend_schema(tags=['AI'], summary='Hạn mức AI cá nhân trong một giờ gần nhất', responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        from ..operations import personal_usage
+        return Response(personal_usage(request.user))

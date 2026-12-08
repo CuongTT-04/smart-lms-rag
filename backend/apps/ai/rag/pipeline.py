@@ -85,7 +85,7 @@ class RAGPipeline:
         if history is not None:
             from .conversation import validate_history
             validate_history(history)
-            if mode != 'qa' or exercise is not None:
+            if mode not in ('qa', 'general') or exercise is not None:
                 raise GenerationError('INVALID_REQUEST', 'Document memory only supports QA.')
         if not evidence and mode != "general":
             return GenerationResult(
@@ -160,7 +160,7 @@ class RAGPipeline:
             )
             if mode == "qa" and config.prompt_version in ("frozen_baseline", "efficient_grounded"):
                 validate_choice_answer(question, text)
-        if history is not None and status=='ANSWERED':
+        if history is not None and mode == 'qa' and status=='ANSWERED':
             from .conversation import validate_answer_body, validate_inline_citations
             validate_inline_citations(answer)
             validate_answer_body(answer)

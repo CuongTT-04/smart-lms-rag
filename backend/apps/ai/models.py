@@ -23,6 +23,16 @@ class AIUsagePolicy(models.Model):
             models.CheckConstraint(condition=models.Q(hourly_teacher__gte=1,hourly_teacher__lte=10000), name='ai_policy_teacher_range')]
 
 
+class AIModel(models.Model):
+    profile = models.SlugField(max_length=32, primary_key=True)
+    display_name = models.CharField(max_length=100)
+    enabled = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'profile']
+
+
 class GenerationEvent(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
@@ -66,6 +76,7 @@ class ChatTurn(models.Model):
     client_message_id = models.UUIDField()
     position = models.PositiveIntegerField()
     question = models.TextField()
+    mode = models.CharField(max_length=7, default='qa', choices=[('qa', 'Hỏi đáp'), ('general', 'Kiến thức tổng quát')])
     model_profile = models.CharField(max_length=12, blank=True, default='', choices=[('base_rag','Base RAG'),('tuned_rag','Noob 1.0')])
     status = models.CharField(max_length=9, choices=[(s, s) for s in ('PENDING', 'COMPLETED', 'FAILED')])
     result = models.JSONField(null=True, blank=True)

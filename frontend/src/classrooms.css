@@ -67,7 +67,7 @@
 .class-session-empty button { margin: auto; }
 .class-session-detail, .class-common-materials { margin-top: 24px; }
 .class-session-detail > h2, .class-common-materials > h2 { font-size: 24px; overflow-wrap: anywhere; }
-.class-assistant-panel { position: fixed; z-index: 45; right: 16px; top: 110px; bottom: 16px; width: min(390px, calc(100vw - 32px)); display: flex; flex-direction: column; background: #fff; border: 1px solid #d5e1d9; border-radius: 14px; box-shadow: 0 16px 64px #163b2c26; overflow: hidden; }
+.class-assistant-panel { position: fixed; z-index: 45; right: 16px; top: 110px; bottom: 16px; width: min(487.5px, calc(100vw - 32px)); display: flex; flex-direction: column; background: #fff; border: 1px solid #d5e1d9; border-radius: 14px; box-shadow: 0 16px 64px #163b2c26; overflow: hidden; }
 .class-assistant-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid #ecf1ed; }
 .class-assistant-heading > span { display: flex; align-items: center; gap: 10px; color: #315c45; }
 .class-assistant-scope { display: flex; align-items: center; gap: 8px; padding: 12px 20px; color: #71897a; background: #f5f9f6; font-size: 13px; overflow-wrap: anywhere; }
@@ -254,3 +254,8 @@
 .classroom-results-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .class-session-delete:disabled { opacity: .5; cursor: not-allowed; }
 @media(max-width: 600px) { .class-session-delete { margin-right: 12px; } }
+
+.classroom-results-filters > .custom-select-trigger { flex: 0 1 230px; min-height: 44px; box-sizing: border-box; padding: 10px 12px; border-radius: 8px; border-color: #cbdcd1; font-size: 14px; }
+.classroom-results-search { box-sizing: border-box; min-height: 44px; }
+.classroom-results-search input { font-size: 14px; }
+@media (max-width: 600px) { .classroom-results-filters > .custom-select-trigger { flex: 1 1 100%; width: 100%; } .classroom-results-search { min-width: 0; flex-basis: 100%; } }

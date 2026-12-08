@@ -153,7 +153,7 @@ def gateway_health():
         if len(raw) > 65536:
             raise ValueError('Oversized health')
         value = json.loads(raw)
-        if 'completion_v1' in value.get('capabilities',[]):
+        if 'completion_v1' in value.get('capabilities',[]) and 'legacy_generate_v1' not in value.get('capabilities',[]):
             from .completion_gateway import compute_config
             expected = compute_config(expected)
         if value.get('config') != expected:
@@ -161,7 +161,25 @@ def gateway_health():
         replicas, active = value.get('replicas'), value.get('in_flight')
         if type(value.get('ready')) is not bool or type(replicas) is not int or not 1 <= replicas <= 16 or type(active) is not int or not 0 <= active <= replicas:
             raise ValueError('Invalid health')
-        return dict(status='READY' if value['ready'] else 'DRAINING', replicas=replicas, in_flight=active)
+        result = dict(status='READY' if value['ready'] else 'DRAINING', replicas=replicas, in_flight=active)
+        profiles = value.get('model_profiles')
+        capabilities = value.get('capabilities', [])
+        if isinstance(profiles, list) and 'model_profiles_v1' in capabilities and ('completion_v1' in capabilities or setting('AI_GENERATOR') == 'apps.ai.remote.generate_answer'):
+            result['model_profiles'] = [profile for profile in profiles if profile in ('base_rag', 'tuned_rag')]
+        elif setting('AI_GENERATOR') == 'apps.ai.remote.generate_answer':
+            # Single-adapter notebooks expose identity rather than switchable profiles.
+            serving = value.get('serving', {})
+            identities = serving.get('replicas', []) if isinstance(serving, dict) else []
+            if (isinstance(serving, dict) and serving.get('arm') == 'tuned_rag'
+                    and isinstance(identities, list) and len(identities) == replicas
+                    and all(isinstance(item, dict)
+                            and item.get('arm') == 'tuned_rag'
+                            and item.get('active_adapter') == 'default'
+                            and item.get('tensor_values_match') is True
+                            and item.get('tokenizer_matches_training') is True
+                            for item in identities)):
+                result['model_profiles'] = ['tuned_rag']
+        return result
     except Exception:
         return dict(status='UNAVAILABLE', code='GENERATION_UNAVAILABLE')
 
@@ -204,3 +222,17 @@ def operations_snapshot():
         generation=events.aggregate(recovered_calls=Count('recovered_at'), gateway_calls=Sum('gateway_calls'), mean_generation_ms=Avg('duration_ms'),
                                     input_tokens=Sum('input_tokens'), output_tokens=Sum('output_tokens')),
         gateway=gateway_health())
+
+
+def personal_usage(user):
+    """Read the same rolling window as admission, without reserving a step."""
+    now = timezone.now()
+    policy = limits()
+    key = {'STUDENT': 'hourly_student', 'TEACHER': 'hourly_teacher'}.get(user.role)
+    limit = policy[key] if key else None
+    events = GenerationEvent.objects.filter(user=user, created_at__gt=now-timedelta(hours=1)).exclude(status='REJECTED')
+    used = events.count()
+    first = events.order_by('created_at').values_list('created_at', flat=True).first()
+    return {'used': used, 'limit': limit, 'remaining': max(0, limit-used) if limit is not None else None,
+            'next_release_at': first + timedelta(hours=1) if first else None,
+            'window_seconds': 3600, 'as_of': now}
