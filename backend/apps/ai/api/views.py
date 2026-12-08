@@ -220,7 +220,7 @@ class AIOperationsView(ChatView):
 class AIUsageView(ChatView):
     http_method_names = ['get', 'head', 'options']
 
-    @extend_schema(tags=['AI'], summary='Hạn mức AI cá nhân trong một giờ gần nhất', responses=OpenApiTypes.OBJECT)
+    @extend_schema(tags=['AI'], summary='Hạn mức AI cá nhân theo chu kỳ 60 phút', responses=OpenApiTypes.OBJECT)
     def get(self, request):
         from ..operations import personal_usage
         return Response(personal_usage(request.user))

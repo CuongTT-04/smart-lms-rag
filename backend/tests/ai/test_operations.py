@@ -13,12 +13,13 @@ from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from apps.ai.models import GenerationEvent, GenerationGate
+from apps.ai.models import GenerationEvent, GenerationGate, AIUsageWindow
 from apps.ai.operations import admit, claim, generation_slot, gateway_health, operations_snapshot
 from apps.documents.exceptions import DocumentError
 from tests.ai.test_w4_service import ChatServiceTests
 
 
+@override_settings(AI_HOURLY_STUDENT=20, AI_HOURLY_TEACHER=60, AI_CONCURRENT=1, AI_WAITING=5, AI_QUEUE_SECONDS=10)
 class AdmissionTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user('admission-student', role='STUDENT')
@@ -27,7 +28,7 @@ class AdmissionTests(TestCase):
         with generation_slot(self.user, mode) as call:
             return call(lambda: {'usage': {'input_tokens': 12, 'output_tokens': 4}})
 
-    def test_twenty_per_rolling_hour_then_reject_before_call(self):
+    def test_twenty_per_fixed_cycle_then_reject_before_call(self):
         for _ in range(20):
             self.finish()
         generate = Mock()
@@ -39,7 +40,7 @@ class AdmissionTests(TestCase):
         self.assertEqual(GenerationEvent.objects.filter(gateway_calls=1).count(), 20)
         rejected = GenerationEvent.objects.get(status='REJECTED')
         self.assertEqual(rejected.gateway_calls, 0)
-        GenerationEvent.objects.exclude(pk=rejected.pk).update(created_at=timezone.now()-timedelta(hours=1, seconds=1))
+        AIUsageWindow.objects.filter(user=self.user).update(started_at=timezone.now()-timedelta(hours=1, seconds=1))
         self.finish()
 
     def test_one_running_five_waiting_and_sixth_waiter_rejected(self):
@@ -163,6 +164,7 @@ class AdmissionTests(TestCase):
         self.assertNotIn('PRIVATE', str(response.data))
 
 
+@override_settings(AI_HOURLY_STUDENT=20, AI_HOURLY_TEACHER=60, AI_CONCURRENT=1, AI_WAITING=5, AI_QUEUE_SECONDS=10)
 class DocumentReadQuotaTests(TestCase):
     from tests.documents import test_material_access as material
     setUp = material.MaterialAccessTests.setUp
@@ -300,6 +302,7 @@ class OperationalServiceTests(ChatServiceTests):
         self.assertEqual(GenerationEvent.objects.get().gateway_calls, 0)
 
 
+@override_settings(AI_HOURLY_STUDENT=20, AI_HOURLY_TEACHER=60, AI_CONCURRENT=1, AI_WAITING=5, AI_QUEUE_SECONDS=10)
 class ConcurrentAdmissionTests(TransactionTestCase):
     def test_waiting_http_worker_runs_after_first_worker_releases_its_slot(self):
         user = get_user_model().objects.create_user('waiting-student', role='STUDENT')

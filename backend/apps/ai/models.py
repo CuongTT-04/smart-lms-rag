@@ -7,6 +7,14 @@ from django.db import models
 class GenerationGate(models.Model):
     """One short SQL lock shared by all HTTP workers; never locked during inference."""
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    quota_epoch = models.UUIDField(default=uuid4, editable=False)
+
+
+class AIUsageWindow(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    epoch = models.UUIDField()
+    started_at = models.DateTimeField(null=True, blank=True)
+    used = models.PositiveIntegerField(default=0)
 
 
 class AIUsagePolicy(models.Model):

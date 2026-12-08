@@ -97,3 +97,17 @@ Sau sinh, backend kiểm thêm điểm neo từ vựng giữa mỗi ý và đo�
 chung cho mọi chủ đề, không dùng danh sách cấm tên người hay câu hỏi cụ thể. Đây là
 kiểm tra bảo thủ về liên quan, chưa thay thế kiểm chứng ngữ nghĩa đầy đủ và có thể từ
 chối các câu diễn đạt rất khác từ ngữ của nguồn.
+
+
+## Chu kỳ hạn mức AI
+
+Hạn mức của từng tài khoản tính theo chu kỳ cố định 60 phút, bắt đầu từ bước sinh AI
+đầu tiên được hệ thống nhận. Dùng hết trước khi đủ 60 phút sẽ bị chặn đến cuối chu kỳ.
+Toàn bộ hạn mức được làm mới cùng lúc; lần dùng đầu tiên tiếp theo bắt đầu chu kỳ mới.
+Chỉ mở bảng hạn mức hoặc gửi yêu cầu bị từ chối chưa bắt đầu chu kỳ.
+
+Bộ đếm nằm trong AIUsageWindow và được khóa chung với cấp lượt sinh, dùng chung cho
+mọi phiên chat, model và tiến trình HTTP. Giới hạn lượt đồng thời và hàng đợi vẫn riêng.
+Entrypoint Docker gọi reset_ai_quotas sau migrate mỗi khi backend khởi động: đổi epoch
+dùng chung và làm mới hạn mức mọi tài khoản, không xóa GenerationEvent hoặc lịch sử chat.
+Chạy manage.py shell/test/check hoặc restart riêng worker không làm mới hạn mức.
