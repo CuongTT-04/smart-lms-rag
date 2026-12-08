@@ -72,3 +72,23 @@ class QAReranker:
             return -score, index
 
         return [candidates[index] for index in sorted(range(len(candidates)), key=fused_rank)]
+
+
+class DefinitionContextSelector:
+    """Prioritize an explicit definition inside the same authorized candidate set."""
+    def __init__(self, reranker=None):
+        self.reranker = reranker
+
+    def rank(self, query, candidates, allowed_versions):
+        ordered = self.reranker.rank(query, candidates, allowed_versions) if self.reranker else candidates
+        from apps.ai.rag.base import EvidenceContext
+        from apps.ai.rag.conversation import definition_evidence
+        contexts = [EvidenceContext(source_id='S'+str(index), chunk_id=hit['chunk_id'], text=hit['text'],
+                                   **{key:value for key,value in hit['source'].items() if key!='course_id'})
+                    for index,hit in enumerate(ordered,1)]
+        definition = definition_evidence(query, contexts)
+        if not definition:
+            return ordered
+        labels = {int(key.split('.')[0][1:])-1 for key in definition['evidence_ids']}
+        return [row for index,row in enumerate(ordered) if index in labels] + [
+                row for index,row in enumerate(ordered) if index not in labels]

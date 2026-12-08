@@ -4,7 +4,7 @@ import os
 from unittest.mock import patch
 from urllib.error import HTTPError
 from django.test import SimpleTestCase
-from apps.ai.remote import generate_answer, summarize_step, NoRedirect
+from apps.ai.remote import _generate_legacy_answer as generate_answer, summarize_step, NoRedirect
 from apps.documents.exceptions import DocumentError
 
 

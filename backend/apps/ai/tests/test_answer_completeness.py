@@ -378,12 +378,12 @@ class DescriptionCoverageTests(TestCase):
         class Constrained(SequenceProvider):
             def generate(inner, messages, *, timeout_seconds=None, json_schema=None):
                 return super().generate(messages, timeout_seconds=timeout_seconds)
-        provider = Constrained([json.dumps({'evidence_ids': ['E1.1']}),
-                                json.dumps({'evidence_ids': ['E1.2', 'E2.1', 'E2.3']})])
+        provider = Constrained([json.dumps({'items':[{'text':'Có ba phương pháp xử lý.', 'evidence_id':'E1.1'}]}),
+                                self.raw(['E1.2', 'E2.1', 'E2.3'])])
         result = RAGPipeline(provider).generate_answer(question=self.question, mode='qa',
                                                        contexts=self.contexts, history=[])
         self.assertEqual(result.status, 'ANSWERED')
-        self.assertEqual(result.trace.answer_origin, 'source_selected_extract')
+        self.assertEqual(result.trace.answer_origin, 'model_text_retried')
         self.assertEqual(provider.generate_calls, 2)
         payload = json.loads(provider.requests[0][-1]['content'])
         self.assertEqual(len(payload['description_groups']), 3)
@@ -427,13 +427,13 @@ class CopiedClaimSourceTests(TestCase):
         class Constrained(SequenceProvider):
             def generate(inner, messages, *, timeout_seconds=None, json_schema=None):
                 return super().generate(messages, timeout_seconds=timeout_seconds)
-        provider = Constrained([self.raw('E1.1'), json.dumps({'evidence_ids': ['E2.1']})])
+        provider = Constrained([self.raw('E1.1'), self.raw('E2.1')])
         result = RAGPipeline(provider).generate_answer(question='Hệ thống xử lý yêu cầu như thế nào?', mode='qa',
                                                        contexts=self.contexts, history=[])
         self.assertEqual(result.status, 'ANSWERED')
         self.assertEqual(provider.generate_calls, 2)
         self.assertEqual(result.references[0].source_id, self.second.source_id)
-        self.assertEqual(result.trace.answer_origin, 'source_selected_extract')
+        self.assertEqual(result.trace.answer_origin, 'model_text_retried')
         feedback = json.loads(provider.requests[1][-1]['content'])['repair_feedback']
         self.assertEqual(feedback['validation_reason'], 'EVIDENCE_QUOTE_MISMATCH')
         self.assertNotIn('required_evidence_ids', feedback)

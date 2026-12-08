@@ -66,3 +66,34 @@ nghiệm thu chất lượng gợi ý cần thực hiện qua backend khi Kaggle
 Đáp án và tiêu chí chấm riêng của giáo viên không được đưa vào prompt. Quy tắc TEST,
 quyền truy cập, kiểm phiên bản nguồn và trạng thái vận hành tiếp tục áp dụng.
 Không train hoặc cập nhật trọng số trong thay đổi này.
+
+
+## Hỏi đáp được điều phối tại backend
+
+Với AI_GENERATOR=apps.ai.remote.generate_answer, mode qa dùng pipeline
+backend_inference và gọi /completion có xác thực. Prompt, lịch sử, chọn nguồn và
+kiểm định câu trả lời chạy tại backend; notebook hai model chỉ thực thi mô hình.
+Không dùng /generate cũ làm đường dự phòng nếu /completion không tương thích.
+Không cần nạp lại model khi chỉ sửa prompt hoặc bộ kiểm định phía backend.
+
+Hỏi đáp ưu tiên câu trả lời trực tiếp, diễn giải tự nhiên và citation theo từng ý.
+Khi sai gán nguồn, mô hình có một lần sửa trong thời hạn còn lại, thay vì mặc định
+chuyển thành chép nguyên văn. Câu hỏi định nghĩa ưu tiên đoạn định nghĩa thực sự nếu
+truy xuất có đoạn đó; phần lịch sử hoặc phân loại không thay thế định nghĩa.
+Các quy trình đầy đủ cần giữ đúng bước vẫn dùng nhánh bảo toàn thứ tự nguồn.
+
+FAISS và trọng số BM25 giữ nguyên. Với câu hỏi định nghĩa, ưu tiên đoạn định nghĩa trong\ntập 20 ứng viên đã kiểm quyền trước khi chọn nguồn gửi mô hình.\nThay đổi không huấn luyện adapter, không đổi hint hay summary, không bỏ kiểm
+quyền, phiên bản, citation hoặc giới hạn sinh. Kiểm tra ID nguồn và vài mẫu lỗi xác định
+không chứng minh toàn bộ ý diễn giải đều đúng; chất lượng vẫn cần đối chiếu nguồn.
+
+
+### Chặn câu hỏi ngoài học liệu
+
+Mode qa kiểm tra liên quan giữa câu hỏi và các đoạn truy xuất trước khi cấp lượt sinh.
+Câu hỏi rõ ràng không có điểm neo nội dung trả về INSUFFICIENT_EVIDENCE, không có citation
+và không gọi mô hình. Chế độ general vẫn dùng luồng kiến thức tổng quát riêng.
+Sau sinh, backend kiểm thêm điểm neo từ vựng giữa mỗi ý và đoạn được dẫn; đầu ra không
+đạt bị chặn, không được ghi hoàn tất như một câu trả lời hợp lệ. Các kiểm tra này dùng
+chung cho mọi chủ đề, không dùng danh sách cấm tên người hay câu hỏi cụ thể. Đây là
+kiểm tra bảo thủ về liên quan, chưa thay thế kiểm chứng ngữ nghĩa đầy đủ và có thể từ
+chối các câu diễn đạt rất khác từ ngữ của nguồn.

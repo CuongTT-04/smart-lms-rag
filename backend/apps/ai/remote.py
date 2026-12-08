@@ -63,6 +63,19 @@ def summarize_step(*, phase, records, config, model_profile='tuned_rag'):
 
 
 def generate_answer(*, question, mode, contexts, exercise, config, history=None, tutoring=None, model_profile='tuned_rag', before_request=None):
+    # QA policy lives in Django so a running notebook never freezes an old prompt/parser.
+    # No fallback to /generate: an incompatible completion gateway must fail explicitly.
+    if mode == 'qa':
+        from .backend_inference import generate_answer as generate_qa
+        return generate_qa(question=question, mode=mode, contexts=contexts, exercise=exercise,
+                           config=config, history=history, tutoring=tutoring,
+                           model_profile=model_profile, before_request=before_request)
+    return _generate_legacy_answer(question=question, mode=mode, contexts=contexts, exercise=exercise,
+                                   config=config, history=history, tutoring=tutoring,
+                                   model_profile=model_profile, before_request=before_request)
+
+
+def _generate_legacy_answer(*, question, mode, contexts, exercise, config, history=None, tutoring=None, model_profile='tuned_rag', before_request=None):
     if mode == 'hint' and tutoring is not None:
         from .natural_hints import generate_hint
         return generate_hint(question=question, contexts=contexts, exercise=exercise, config=config,

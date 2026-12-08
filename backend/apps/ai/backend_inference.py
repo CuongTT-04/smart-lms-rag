@@ -18,14 +18,28 @@ def document_error(error):
     return DocumentError(code,'Dịch vụ suy luận chưa sẵn sàng hoặc chưa khớp giao thức backend.',429 if code=='GENERATION_BUSY' else 503)
 
 
+class GroundedQAPipeline(RAGPipeline):
+    def _generate_once(self, **arguments):
+        result = super()._generate_once(**arguments)
+        from .rag.grounding import validate_response_grounding
+        validate_response_grounding(result, arguments['contexts'])
+        return result
+
+
 def generate_answer(*,question,mode,contexts,exercise,config,history=None,tutoring=None,model_profile='tuned_rag',before_request=None):
     try:
+        if mode == 'qa':
+            from .rag.grounding import question_has_support
+            from .rag.conversation import retrieval_query
+            if not question_has_support(retrieval_query(question, history), contexts):
+                contexts = []
         provider=RemoteModelProvider(config,model_profile=model_profile,before_request=before_request)
         if mode == 'hint' and tutoring is not None:
             from .rag.natural_tutoring import generate
             return generate(provider, question=question, contexts=contexts,
                             exercise=visible_exercise(exercise), tutoring=tutoring).to_dict()
-        pipeline=RAGPipeline(provider,GenerationConfig(model=provider.config,prompt_version=config['prompt_version'],
+        pipeline_class = GroundedQAPipeline if mode == 'qa' else RAGPipeline
+        pipeline=pipeline_class(provider,GenerationConfig(model=provider.config,prompt_version=config['prompt_version'],
                                                      temperature=config['temperature']))
         result=pipeline.generate_answer(question=question,mode=mode,contexts=contexts,exercise=visible_exercise(exercise),
                                         history=history,tutoring=tutoring)

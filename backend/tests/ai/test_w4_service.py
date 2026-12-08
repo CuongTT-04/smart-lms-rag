@@ -157,9 +157,11 @@ class ChatServiceTests(ScopeFixture):
         query = self.retrieval.call_args.args[1]
         self.assertLessEqual(len(query), 8000)
         self.assertEqual(query, self.data['question'])
-        self.assertEqual(self.runtime.generate.call_args.kwargs['history'], history)
+        # The long question is unrelated to this source and must not reach a model.
+        self.runtime.generate.assert_not_called()
 
     def test_independent_question_keeps_history_for_generation_but_not_retrieval(self):
+        self.retrieval.return_value = [{**self.hit, 'text':'CPU gồm các thành phần ALU và bộ điều khiển.'}]
         history=[dict(question='Chu kỳ xử lý lệnh CPU?',answer='Previous answer')]
         self.runtime.generate.return_value={**self.output,'_memory':dict(protocol='chat_history_v1')}
         for question in ['ALU là gì?','CPU gồm những thành phần nào?']:
@@ -216,9 +218,9 @@ class ChatServiceTests(ScopeFixture):
         self.assertEqual(event.code, 'GENERATION_INCOMPLETE_ANSWER')
         self.assertIsNotNone(event.recovered_at)
         self.data['question'] = 'Quy trình thanh toán diễn ra như thế nào?'
-        with self.assertRaises(DocumentError) as caught:
-            self.call()
-        self.assertEqual(caught.exception.code, 'GENERATION_INCOMPLETE_ANSWER')
+        unrelated = self.call()
+        self.assertEqual(unrelated['status'], 'INSUFFICIENT_EVIDENCE')
+        self.assertEqual(unrelated['citations'], [])
 
     def test_model_limit_and_busy_errors_are_not_flattened_to_unavailable(self):
         for code,status in [('OUTPUT_LIMIT_REACHED',503),('GENERATION_TIMEOUT',503),('GENERATION_BUSY',429),('GENERATION_CONFIG_MISMATCH',503),('GENERATION_MISSING_CITATION',503)]:
@@ -292,3 +294,13 @@ class ChatServiceTests(ScopeFixture):
         self.call()
         sent_large = self.runtime.generate.call_args.kwargs['contexts']
         self.assertEqual([c['page_number'] for c in sent_large], [2, 1])
+
+    def test_unrelated_question_skips_generation_and_does_not_spend_quota(self):
+        from apps.ai.models import GenerationEvent
+        self.data['question'] = 'Messi là ai?'
+        before = GenerationEvent.objects.filter(user=self.student).count()
+        result = self.call()
+        self.assertEqual(result['status'],'INSUFFICIENT_EVIDENCE')
+        self.assertEqual(result['citations'],[])
+        self.runtime.generate.assert_not_called()
+        self.assertEqual(GenerationEvent.objects.filter(user=self.student).count(),before)

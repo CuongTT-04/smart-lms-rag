@@ -242,10 +242,16 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
     if scope.allowed_version_ids:
         runtime=runtime or get_runtime()
         try:
+            qa_reranker = getattr(runtime, 'qa_reranker', None) if data['mode']=='qa' else None
+            if data['mode']=='qa':
+                from .rag.conversation import definition_topic
+                if definition_topic(data['question']):
+                    from .retrieval.reranker import DefinitionContextSelector
+                    qa_reranker = DefinitionContextSelector(qa_reranker)
             hits=retrieve_dense_authorized(user,retrieval_question,scope,runtime.index,runtime.embedding,
                 catalog=runtime.catalog,top_k=5,
                 include_procedure_continuations=data['mode']=='qa' and is_full_procedure_question(data['question']),
-                qa_reranker=getattr(runtime, 'qa_reranker', None) if data['mode']=='qa' else None)
+                qa_reranker=qa_reranker)
         except DocumentError as exc:
             if exc.code == 'RETRIEVAL_NOT_READY':
                 raise
@@ -255,6 +261,10 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         hits=_order_contexts_for_reading(hits)
         contexts=[{'source_id':f'S{i}', 'chunk_id':hit['chunk_id'],'text':hit['text'],
             **{key:value for key,value in hit['source'].items() if key!='course_id'}} for i,hit in enumerate(hits,1)]
+    if data['mode'] == 'qa' and contexts:
+        from .rag.grounding import question_has_support
+        if not question_has_support(retrieval_question, contexts):
+            contexts = []
     if contexts:
         # Retrieval and runtime setup may have taken long enough for access to change.
         if enforce_chat_policy(user, data) != exercise:

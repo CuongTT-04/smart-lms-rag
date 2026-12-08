@@ -187,7 +187,7 @@ class ClaimEvidenceTests(TestCase):
         raw=json.dumps({'items':[dict(text='Claim',source=2,quote=self.context.text)]})
         with self.assertRaises(GenerationError):render_structured_answer(raw,[self.context,other],require_proof=True)
 
-    def test_constrained_chat_starts_with_proof_and_isolates_unrelated_history(self):
+    def test_constrained_chat_keeps_memory_separate_from_current_evidence(self):
         import json
         context=self.context
         class Constrained(SequenceProvider):
@@ -197,20 +197,22 @@ class ClaimEvidenceTests(TestCase):
         provider=Constrained([json.dumps({'items':[dict(text='Ý mới.',evidence_id='E1.1')]},ensure_ascii=False)])
         result=RAGPipeline(provider).generate_answer(question='ALU là gì?',mode='qa',contexts=[context],history=[dict(question='Chu kỳ CPU?',answer='Old PC MAR IR answer')])
         self.assertEqual(provider.generate_calls,1)
-        self.assertEqual([m['role'] for m in provider.requests[0]],['system','user'])
+        self.assertEqual([m['role'] for m in provider.requests[0]],['system','user','assistant','user'])
         self.assertEqual(set(provider.schema['properties']['items']['items']['required']),{'text','evidence_id'})
-        self.assertEqual(result.trace.memory['turns_used'],0)
+        self.assertEqual(result.trace.memory['turns_used'],1)
         self.assertEqual(result.answer,'Ý mới. [1]')
 
-    def test_standalone_alu_does_not_include_old_cpu_answers_in_prompt(self):
+    def test_standalone_question_keeps_history_as_context_not_as_evidence(self):
         from apps.ai.rag.conversation import prepare_conversation_prompt
         from apps.ai.rag import GenerationConfig
         provider=fixtures.FakeProvider()
         prepared,memory=prepare_conversation_prompt(question='ALU là gì?',mode='qa',contexts=[self.context],exercise=None,
             config=GenerationConfig(model=provider.config),provider=provider,history=[dict(question='Các bước CPU?',answer='PC MAR IR CU')])
-        self.assertEqual([m['role'] for m in prepared.messages],['system','user'])
-        self.assertEqual(memory['turns_used'],0)
-        self.assertEqual(memory['turns_dropped'],1)
+        self.assertEqual([m['role'] for m in prepared.messages],['system','user','assistant','user'])
+        self.assertEqual(memory['turns_used'],1)
+        self.assertEqual(memory['turns_dropped'],0)
+        self.assertNotIn('PC MAR IR CU', prepared.messages[-1]['content'])
+        self.assertIn('không phải bằng chứng', prepared.messages[0]['content'])
 
 
 class EvidenceIdCitationTests(TestCase):
