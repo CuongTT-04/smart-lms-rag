@@ -111,9 +111,12 @@ def validate_generated_answer(output, contexts, mode):
         from .source_quotes import complete_quote_context
         answer = complete_quote_context(answer, citations)
     try:
+        if status == 'ANSWERED' and mode == 'qa':
+            from .rag.grounding import validate_cited_answer
+            validate_cited_answer(answer, {item['label']: item['excerpt'] for item in citations})
         check_output_policy(answer, [context['text'] for context in contexts])
     except GenerationError as exc:
-        raise invalid_generation() from exc
+        raise DocumentError(*public_validation_error(getattr(exc, 'validation_reason', None))) from exc
     return status, answer, citations
 
 
