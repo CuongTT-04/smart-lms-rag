@@ -62,14 +62,14 @@ def summarize_step(*, phase, records, config, model_profile='tuned_rag'):
         raise DocumentError('GENERATION_UNAVAILABLE', 'Không kết nối được dịch vụ tóm tắt.', 503) from error
 
 
-def generate_answer(*, question, mode, contexts, exercise, config, history=None, tutoring=None, model_profile='tuned_rag', before_request=None):
+def generate_answer(*, question, mode, contexts, exercise, config, history=None, tutoring=None, model_profile='tuned_rag', before_request=None, semantic_check=None):
     # QA policy lives in Django so a running notebook never freezes an old prompt/parser.
     # No fallback to /generate: an incompatible completion gateway must fail explicitly.
     if mode == 'qa':
         from .backend_inference import generate_answer as generate_qa
         return generate_qa(question=question, mode=mode, contexts=contexts, exercise=exercise,
                            config=config, history=history, tutoring=tutoring,
-                           model_profile=model_profile, before_request=before_request)
+                           model_profile=model_profile, before_request=before_request, semantic_check=semantic_check)
     return _generate_legacy_answer(question=question, mode=mode, contexts=contexts, exercise=exercise,
                                    config=config, history=history, tutoring=tutoring,
                                    model_profile=model_profile, before_request=before_request)

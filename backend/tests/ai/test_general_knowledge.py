@@ -1,4 +1,4 @@
-"""UC-X04 / FR-X04: Opt-in general knowledge Q&A mode tests."""
+"""UC-31 / FR-44: Opt-in general knowledge Q&A mode tests."""
 import json
 from types import SimpleNamespace
 from unittest import TestCase

@@ -246,8 +246,8 @@ Các ngưỡng này là mục tiêu được chọn cho kế hoạch đánh giá
 | FR-33; UC-24 | Chỉ vận hành cơ bản và thống kê lớp | Bắt buộc: dashboard nền tảng theo quyền. |
 | FR-06, FR-08; UC-04, UC-06 | Giáo viên cấp quyền | Bắt buộc: hai loại lớp công khai/riêng tư, điều kiện mã/mật khẩu. |
 | FR-12, FR-16–FR-17, FR-21 | PDF văn bản và vị trí trang PDF | Bắt buộc: PDF/DOCX/PPTX/TXT, OCR PDF quét, vị trí trang/slide/mục/đoạn thực. |
-| FR-X03; UC-X03 | Chưa triển khai video tương tác | Bắt buộc: player, mốc câu hỏi, gợi ý/quay lại và tiến độ nhất quán. |
-| FR-X04; UC-X04 | Chỉ trả lời theo học liệu | Bắt buộc: nguồn tổng quát được chọn riêng và ghi nhãn, giữ chính sách bài tập. |
+| FR-43; UC-30 | Chưa triển khai video tương tác | Bắt buộc: player, mốc câu hỏi, gợi ý/quay lại và tiến độ nhất quán. |
+| FR-44; UC-31 | Chỉ trả lời theo học liệu | Bắt buộc: nguồn tổng quát được chọn riêng và ghi nhãn, giữ chính sách bài tập. |
 | Tóm tắt toàn khóa học không giới hạn | Không triển khai | Ngoài phạm vi đồ án; giữ giới hạn một tài liệu/phạm vi/ngân sách nguồn. |
 | DOC/PPT cũ, multi-agent, AI chấm chính thức, streaming/CDN tự xây | Không triển khai | Ngoài phạm vi đồ án; các định dạng cũ có thể chuẩn hóa trước upload. |
 

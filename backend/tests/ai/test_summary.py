@@ -204,7 +204,7 @@ class SummaryTests(ScopeFixture):
 
     @override_settings(AI_HOURLY_STUDENT=1)
     def test_summary_quota_preserves_progress_and_raises_429_without_infinite_polling(self):
-        from apps.ai.models import GenerationEvent
+        from apps.ai.models import AIUsageWindow, GenerationEvent
         task = self.create()
         self.assertFalse(GenerationEvent.objects.exists())
         first = advance_summary(self.student, task['id'], self.runtime)
@@ -217,7 +217,7 @@ class SummaryTests(ScopeFixture):
         self.assertEqual(current.state['cursor'], 1)
         self.assertIsNone(current.lease_token)
         self.assertEqual(self.runtime.summarize.call_count, 1)
-        GenerationEvent.objects.update(created_at=timezone.now()-timedelta(hours=1, seconds=1))
+        AIUsageWindow.objects.filter(user=self.student).update(started_at=timezone.now()-timedelta(hours=1, seconds=1))
         self.assertEqual(advance_summary(self.student, task['id'], self.runtime)['progress']['blocks_read'], 2)
 
     def finish(self, task_id):

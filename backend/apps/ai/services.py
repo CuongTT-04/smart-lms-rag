@@ -103,7 +103,7 @@ def validate_general_answer(output):
     return status, answer, []
 
 
-def validate_generated_answer(output, contexts, mode):
+def validate_generated_answer(output, contexts, mode, *, question=''):
     from .providers.base import GenerationError
     from .rag.guardrails import check_output_policy
     status, answer, citations = map_output(output, contexts)
@@ -114,6 +114,8 @@ def validate_generated_answer(output, contexts, mode):
         if status == 'ANSWERED' and mode == 'qa':
             from .rag.grounding import validate_cited_answer
             validate_cited_answer(answer, {item['label']: item['excerpt'] for item in citations})
+            from .source_quotes import literal_list_answer
+            answer = literal_list_answer(question, citations) or answer
         check_output_policy(answer, [context['text'] for context in contexts])
     except GenerationError as exc:
         raise DocumentError(*public_validation_error(getattr(exc, 'validation_reason', None))) from exc
@@ -264,9 +266,15 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         hits=_order_contexts_for_reading(hits)
         contexts=[{'source_id':f'S{i}', 'chunk_id':hit['chunk_id'],'text':hit['text'],
             **{key:value for key,value in hit['source'].items() if key!='course_id'}} for i,hit in enumerate(hits,1)]
+    qa_options = {}
     if data['mode'] == 'qa' and contexts:
-        from .rag.grounding import question_has_support
-        if not question_has_support(retrieval_question, contexts):
+        import inspect
+        from .rag.grounding import question_has_support, semantic_check_for_hit
+        # Rank is assigned before small sets are reordered for page reading.
+        first_hit = min(hits, key=lambda hit: hit.get('rank', 1))
+        if 'semantic_check' in inspect.signature(runtime.generate).parameters:
+            qa_options['semantic_check'] = semantic_check_for_hit(first_hit, runtime.embedding)
+        if not question_has_support(retrieval_question, contexts, **qa_options):
             contexts = []
     if contexts:
         # Retrieval and runtime setup may have taken long enough for access to change.
@@ -276,6 +284,7 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         try:
             use_structured_qa=history is None and data['mode']=='qa' and exercise is None
             arguments=dict(question=data['question'], mode=data['mode'], contexts=contexts, exercise=generation_exercise, config=runtime.config)
+            arguments.update(qa_options)
             arguments.update(model_arguments(runtime.generate,data))
             arguments.update(live_request_arguments(runtime.generate,user,data,scope,exercise,contexts))
             if history is not None:
@@ -303,7 +312,7 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
                     memory_ack=output.pop('_memory',None)
                     if not isinstance(memory_ack,dict) or memory_ack.get('protocol')!='chat_history_v1':
                         raise DocumentError('GENERATION_CONFIG_MISMATCH','Gateway chưa hỗ trợ context nhiều lượt. Cần đồng bộ cell mới.',503)
-                status,answer,citations=validate_generated_answer(output,contexts,data['mode'])
+                status,answer,citations=validate_generated_answer(output,contexts,data['mode'],question=data['question'])
                 validate_final_scope(user,data,scope,exercise,citations)
                 final_scope_checked=True
         except DocumentError as exc:

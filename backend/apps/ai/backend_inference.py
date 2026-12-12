@@ -26,12 +26,12 @@ class GroundedQAPipeline(RAGPipeline):
         return result
 
 
-def generate_answer(*,question,mode,contexts,exercise,config,history=None,tutoring=None,model_profile='tuned_rag',before_request=None):
+def generate_answer(*,question,mode,contexts,exercise,config,history=None,tutoring=None,model_profile='tuned_rag',before_request=None,semantic_check=None):
     try:
         if mode == 'qa':
             from .rag.grounding import question_has_support
             from .rag.conversation import retrieval_query
-            if not question_has_support(retrieval_query(question, history), contexts):
+            if not question_has_support(retrieval_query(question, history), contexts, semantic_check=semantic_check):
                 contexts = []
         provider=RemoteModelProvider(config,model_profile=model_profile,before_request=before_request)
         if mode == 'hint' and tutoring is not None:

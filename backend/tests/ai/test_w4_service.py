@@ -13,7 +13,7 @@ class ChatServiceTests(ScopeFixture):
     def setUp(self):
         super().setUp()
         self.data={'question': 'Câu hỏi?', 'mode':'qa', 'course_id':str(self.course.pk), 'session_id':str(self.session.pk)}
-        self.output={'status':'ANSWERED', 'answer':'Nội dung [1].', 'references':[{'label':1, 'source_id':'S1'}], 'usage':None}
+        self.output={'status':'ANSWERED', 'answer':'Nguồn thật [1].', 'references':[{'label':1, 'source_id':'S1'}], 'usage':None}
         self.runtime=SimpleNamespace(index=None, embedding=None, catalog={}, config={'timeout_seconds':60}, generate=Mock(return_value=self.output))
         self.hit={'chunk_id':'chunk-1', 'text':'Nguồn thật', 'source':{'document_id':str(self.doc.pk),
             'version_id':str(self.version.pk), 'document_title':'PDF', 'page_number':1, 'section_title':None}}
@@ -90,6 +90,7 @@ class ChatServiceTests(ScopeFixture):
 
     def test_followups_are_optional_and_do_not_add_a_generation_call(self):
         self.hit['text'] = 'b) Đối tượng của triết học\nNguồn hiện tại.'
+        self.runtime.generate.return_value = {**self.output, 'answer': 'Đối tượng của triết học [1].'}
         result = self.call()
         self.assertTrue(2 <= len(result['suggested_questions']) <= 3)
         self.assertIn('Đối tượng của triết học', result['suggested_questions'][0])
@@ -113,7 +114,7 @@ class ChatServiceTests(ScopeFixture):
         with patch('apps.ai.followups.build_questions', side_effect=ValueError('private text')):
             with self.assertLogs('apps.ai.followups', level='WARNING'):
                 result = self.call()
-        self.assertEqual(result['answer'], 'Nội dung [1].')
+        self.assertEqual(result['answer'], 'Nguồn thật [1].')
         self.assertEqual(result['citations'][0]['excerpt'], 'Nguồn thật')
         self.assertEqual(result['suggested_questions'], [])
 
@@ -163,7 +164,8 @@ class ChatServiceTests(ScopeFixture):
     def test_independent_question_keeps_history_for_generation_but_not_retrieval(self):
         self.retrieval.return_value = [{**self.hit, 'text':'CPU gồm các thành phần ALU và bộ điều khiển.'}]
         history=[dict(question='Chu kỳ xử lý lệnh CPU?',answer='Previous answer')]
-        self.runtime.generate.return_value={**self.output,'_memory':dict(protocol='chat_history_v1')}
+        self.runtime.generate.return_value={**self.output,'answer':'ALU là thành phần của CPU [1].',
+                                            '_memory':dict(protocol='chat_history_v1')}
         for question in ['ALU là gì?','CPU gồm những thành phần nào?']:
             self.data['question']=question
             answer_chat(user=self.student,data=self.data,runtime=self.runtime,request_id=str(uuid4()),history=history)
@@ -280,6 +282,7 @@ class ChatServiceTests(ScopeFixture):
         p3 = {**self.hit, 'chunk_id': 'chunk-p3', 'text': 'Nội dung trang 3 về thanh ghi.',
               'source': {**self.hit['source'], 'page_number': 3}}
         self.retrieval.return_value = [p2, p1, p3]
+        self.runtime.generate.return_value = {**self.output, 'answer': 'Nội dung trang 1 về CPU [1].'}
         result = self.call()
         sent = self.runtime.generate.call_args.kwargs['contexts']
         self.assertEqual([c['page_number'] for c in sent], [1, 2, 3])
@@ -288,9 +291,10 @@ class ChatServiceTests(ScopeFixture):
         self.assertEqual(result['citations'][0]['excerpt'], p1['text'])
 
         # Oversized context sets keep retrieval rank order so token budgeting does not drop top hits.
-        large_p2 = {**p2, 'text': 'A' * 1600}
+        large_p2 = {**p2, 'text': p2['text'] + ' ' + 'A' * 1600}
         large_p1 = {**p1, 'text': 'B' * 1600}
         self.retrieval.return_value = [large_p2, large_p1]
+        self.runtime.generate.return_value = {**self.output, 'answer': 'Nội dung trang 2 về ALU [1].'}
         self.call()
         sent_large = self.runtime.generate.call_args.kwargs['contexts']
         self.assertEqual([c['page_number'] for c in sent_large], [2, 1])

@@ -64,7 +64,7 @@ Thành viên phát triển và người chấm bộ mẫu nghiên cứu không p
 
 ## 4. Danh mục use cases của sản phẩm
 
-Nhóm phân tích 27 use cases của sản phẩm cuối: UC-01–UC-25 và UC-X03–UC-X04. P0/P1 xác định thứ tự triển khai; giai đoạn MVP hoặc sau MVP không được suy ra chỉ từ mức ưu tiên. Các use case sau MVP vẫn là cam kết nghiệm thu bản cuối. Hoạt động RES tại mục 8 phục vụ nghiên cứu, không phải use cases của LMS.
+Nhóm phân tích 27 use cases của sản phẩm cuối: UC-01–UC-25 và UC-30–UC-31 (các mã UC-26–UC-29 bổ sung ở quyển đồ án cho hồ sơ, lớp/buổi học, bảng tin và thông báo). P0/P1 xác định thứ tự triển khai; giai đoạn MVP hoặc sau MVP không được suy ra chỉ từ mức ưu tiên. Các use case sau MVP vẫn là cam kết nghiệm thu bản cuối. Hoạt động RES tại mục 8 phục vụ nghiên cứu, không phải use cases của LMS.
 
 | Mã | Use case | Actor chính | Ưu tiên | Mục tiêu |
 |---|---|---|---|---|
@@ -94,7 +94,7 @@ Nhóm phân tích 27 use cases của sản phẩm cuối: UC-01–UC-25 và UC-X
 | UC-24 | Xem thống kê nền tảng | A-04 | P1 | Theo dõi người dùng, khóa học và hoạt động tổng hợp. |
 | UC-25 | Giám sát dịch vụ AI và kiểm soát sử dụng | A-04 | P1 | Theo dõi lỗi, trạng thái và hạn mức sử dụng AI. |
 
-UC-01, UC-05, UC-16, UC-24 và UC-X03–UC-X04 thực hiện sau MVP nhưng thuộc bản cuối. Trong MVP, UC-06 dùng giáo viên cấp quyền; bản cuối hỗ trợ các điều kiện công khai/riêng tư.
+UC-01, UC-05, UC-16, UC-24 và UC-30–UC-31 thực hiện sau MVP nhưng thuộc bản cuối. Trong MVP, UC-06 dùng giáo viên cấp quyền; bản cuối hỗ trợ các điều kiện công khai/riêng tư.
 
 ## 5. Ma trận quyền truy cập
 
@@ -178,7 +178,7 @@ Mỗi use case được mô tả qua mục tiêu, tiền điều kiện, luồng
 - **Actor / mục tiêu:** giáo viên tổ chức nội dung học theo khóa học.
 - **Tiền điều kiện / kích hoạt:** có quyền khóa học; tạo/sửa bài học.
 - **Luồng chính:** nhập tiêu đề/nội dung → sắp xếp thứ tự → liên kết tài liệu và bài đánh giá → lưu/công bố theo trạng thái khóa học.
-- **Ngoại lệ:** không đủ quyền, tài liệu liên kết không thuộc phạm vi được phép hoặc dữ liệu thiếu thì báo lỗi; video tương tác dùng UC-X03.
+- **Ngoại lệ:** không đủ quyền, tài liệu liên kết không thuộc phạm vi được phép hoặc dữ liệu thiếu thì báo lỗi; video tương tác dùng UC-30.
 - **Hậu điều kiện:** bài học thuộc đúng khóa học, hiển thị theo quyền; cập nhật nội dung không mặc nhiên thay đổi điểm đã chấm.
 
 ### UC-09 Học bài và theo dõi tiến độ
@@ -374,7 +374,7 @@ flowchart LR
         AI["UC-13–UC-17<br/>Hỏi đáp · Gợi ý · Tóm tắt · nguồn tổng quát riêng"]
         Assessment["UC-18–UC-22<br/>Quiz · Bài tập · Kết quả"]
         Analytics["UC-23–UC-25<br/>Thống kê và vận hành"]
-        Video["UC-X03<br/>Video tương tác"]
+        Video["UC-30<br/>Video tương tác"]
     end
 
     Guest --> Auth
@@ -432,9 +432,9 @@ Tài liệu trong tập kiểm thử có thể được đưa vào chỉ mục R
 | BR-11 | Dữ liệu và cấu hình thí nghiệm phải có phiên bản để truy vết kết quả. | RES-01–RES-04 |
 | BR-12 | Khi AI hoặc tiến trình xử lý tài liệu gặp lỗi, hệ thống hiển thị trạng thái đúng và cho phép thử lại khi phù hợp. | UC-11, UC-13–UC-15, UC-25 |
 | BR-13 | Backend kiểm tra điều kiện của lớp và chỉ tạo một lượt ghi danh hợp lệ cho mỗi học viên. | UC-06 |
-| BR-14 | Video/mốc theo quyền và phiên bản; tua, tải lại hoặc sự kiện trùng không tạo tiến độ/hoàn thành sai; đáp án riêng không trả trước công bố. | UC-09, UC-X03 |
+| BR-14 | Video/mốc theo quyền và phiên bản; tua, tải lại hoặc sự kiện trùng không tạo tiến độ/hoàn thành sai; đáp án riêng không trả trước công bố. | UC-09, UC-30 |
 | BR-15 | Lịch sử thuộc học viên, kiểm tra quyền hiện hành khi xem/tiếp tục; xóa theo chính sách, không cấp quyền đọc hội thoại cho giáo viên/admin mặc định. | UC-16 |
-| BR-16 | Nguồn tổng quát cần lựa chọn riêng và ghi nhãn, không gắn citation học liệu giả hoặc bỏ qua chính sách bài tập. | UC-X04, UC-14, UC-17 |
+| BR-16 | Nguồn tổng quát cần lựa chọn riêng và ghi nhãn, không gắn citation học liệu giả hoặc bỏ qua chính sách bài tập. | UC-31, UC-14, UC-17 |
 | BR-17 | Upload mới mặc định bảo vệ: watermark/chỉ xem. Chuyển công khai từng học liệu bỏ watermark và cho tải theo quyền; không tự mở khóa học, không tắt watermark độc lập trong chế độ bảo vệ. | UC-10–UC-12 |
 
 ### 9.2. Kịch bản kiểm thử trọng yếu
@@ -456,12 +456,12 @@ Các kịch bản trên xác định hành vi cần kiểm tra. Ngưỡng chất
 
 ## 10. Use cases sản phẩm cuối triển khai sau MVP
 
-Các chức năng dưới đây triển khai sau giai đoạn MVP nhưng vẫn phải hoàn thành trong sản phẩm đồ án. Mã UC-X được giữ để truy vết danh mục cũ; không được hiểu là chức năng tùy chọn.
+Các chức năng dưới đây triển khai sau giai đoạn MVP nhưng vẫn phải hoàn thành trong sản phẩm đồ án (đã đánh số nối tiếp UC-30, UC-31 đồng bộ với quyển đồ án; không được hiểu là chức năng tùy chọn).
 
 | Mã | Use case | Actor | Luồng chính dự kiến | Điểm cần lưu ý |
 |---|---|---|---|---|
-| UC-X03 | Học qua video tương tác | A-02, A-03 | Giáo viên đặt mốc câu hỏi; học viên xem video, trả lời và nhận gợi ý hoặc xem lại đoạn liên quan. | Xác định cách cung cấp video, ghi tiến độ và áp dụng chính sách trợ giúp. |
-| UC-X04 | Hỏi kiến thức tổng quát ngoài học liệu | A-02 | Người dùng chọn chế độ riêng và nhận câu trả lời có thông báo rằng chưa được xác nhận bằng tài liệu khóa học. | Không tự bật khi thiếu nguồn; vẫn áp dụng quyền và chính sách bài tập. |
+| UC-30 | Học qua video tương tác | A-02, A-03 | Giáo viên đặt mốc câu hỏi; học viên xem video, trả lời và nhận gợi ý hoặc xem lại đoạn liên quan. | Xác định cách cung cấp video, ghi tiến độ và áp dụng chính sách trợ giúp. |
+| UC-31 | Hỏi kiến thức tổng quát ngoài học liệu | A-02 | Người dùng chọn chế độ riêng và nhận câu trả lời có thông báo rằng chưa được xác nhận bằng tài liệu khóa học. | Không tự bật khi thiếu nguồn; vẫn áp dụng quyền và chính sách bài tập. |
 
 ## 11. Quyết định phạm vi và thiết kế tiếp theo
 

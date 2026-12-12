@@ -1,9 +1,85 @@
-from dataclasses import replace
 from unittest import TestCase
+from unittest.mock import Mock
 from apps.ai.rag.grounding import question_has_support, validate_response_grounding
 from apps.ai.rag.base import Reference
 from apps.ai.providers import GenerationError
 from types import SimpleNamespace
+
+
+class RelevanceTests(TestCase):
+    def test_short_function_question_requires_the_actual_subject(self):
+        text = 'DNS chuyển tên miền thành địa chỉ mạng.'
+        for question in ('Theo bài giảng, DNS có chức năng gì?', 'Vai trò của DNS là gì?',
+                         'DNS dùng để làm gì?'):
+            with self.subTest(question=question):
+                self.assertTrue(question_has_support(question, [dict(text=text)]))
+        for question in ('Theo bài giảng, DHCP có chức năng gì?', 'DNS bảo mật dùng để làm gì?',
+                         'Theo tài liệu, máy tính lượng tử là gì?'):
+            with self.subTest(question=question):
+                self.assertFalse(question_has_support(question, [dict(text=text)]))
+
+    def test_preserve_phrases_even_when_their_syllables_are_stopwords(self):
+        source = [dict(text='Hệ thống thông tin quản lý Athena 2019')]
+        self.assertTrue(question_has_support(
+            'Bài giảng nhắc đến hệ thống thông tin quản lý nào và năm bao nhiêu?', source))
+        self.assertTrue(question_has_support(
+            'Trích lại nội dung “Hệ thống thông tin quản lý Athena” trong tài liệu.', source))
+        self.assertFalse(question_has_support(
+            'Bài giảng nhắc đến hệ thống thông tin quản lý nào và năm bao nhiêu?',
+            [dict(text='Quản lý dự án'), dict(text='Hệ thống thông tin')]))
+        self.assertFalse(question_has_support(
+            'Hệ thống thông tin quản lý Athena có bao nhiêu sinh viên?', source))
+
+    def test_explanations_allow_rewording_but_not_scattered_syllables(self):
+        q = 'Giải thích sự thay đổi nhiệt độ trung bình theo độ cao địa hình.'
+        self.assertTrue(question_has_support(q, [dict(
+            text='Nhiệt độ trung bình giảm khi độ cao địa hình tăng.')]))
+        self.assertFalse(question_has_support(q, [dict(
+            text='Địa điểm. Bình nước. Nhiệt lượng. Cao su. Hình vẽ. Trung tâm.')]))
+        self.assertFalse(question_has_support('Hệ thống thông tin là gì?', [dict(text='Bài giảng âm nhạc')]))
+        self.assertFalse(question_has_support('Nội dung chính là gì?', []))
+        self.assertTrue(question_has_support('Học liệu trình bày nội dung gì?', [dict(text='Âm nhạc')]))
+
+    def test_only_explicit_verbatim_list_can_replace_extra_commentary(self):
+        from apps.ai.services import validate_generated_answer
+        q = 'Chỉ liệt kê tên các dạng rắn, lỏng và khí.'
+        contexts = [dict(source_id='S1', text='Rắn – Lỏng – Khí')]
+        output = dict(status='ANSWERED', answer='Rắn, lỏng, khí là ba trạng thái. [1]',
+                      references=[dict(label=1, source_id='S1')], usage=None)
+        for question, expected in [(q, 'Rắn, Lỏng, Khí [1]'),
+                                   ('Phân biệt rắn, lỏng và khí.', output['answer']),
+                                   ('Chỉ liệt kê rắn và khí.', output['answer'])]:
+            with self.subTest(question=question):
+                _, answer, citations = validate_generated_answer(output, contexts, 'qa', question=question)
+                self.assertEqual(answer, expected)
+                self.assertEqual(citations[0]['excerpt'], contexts[0]['text'])
+
+    def test_list_request_with_extra_instructions(self):
+        question = 'Slide nhắc đến các tên HTML, CSS và JavaScript như thế nào? Chỉ liệt kê các tên có trong slide.'
+        self.assertTrue(question_has_support(question, [dict(text='HTML – CSS – JavaScript')]))
+        self.assertFalse(question_has_support(question, [dict(text='HTML – XML')]))
+
+    def test_semantic_fallback_is_scoped_to_the_verified_hit(self):
+        from apps.ai.rag.grounding import semantic_check_for_hit
+        source = 'TCP connection lifecycle: open, transfer, close.'
+        q = 'Vòng đời kết nối TCP gồm các bước nào?'
+        embedding = Mock()
+        embedding.embed_chunks.return_value.vectors = (Mock(**{'dot.return_value': .7}), Mock())
+        hit = dict(text=source, score=.74)
+        check = semantic_check_for_hit(hit, embedding)
+        self.assertFalse(question_has_support(q, [hit]))
+        self.assertFalse(question_has_support(q, [dict(text='TCP timeout')], semantic_check=check))
+        self.assertFalse(question_has_support('UDP có chức năng gì?', [hit], semantic_check=check))
+        self.assertFalse(question_has_support('TCP có tốc độ truyền bao nhiêu?', [hit],
+            semantic_check=semantic_check_for_hit(dict(hit, score=.2), embedding)))
+        embedding.embed_chunks.assert_not_called()
+        for _ in range(2):
+            self.assertTrue(question_has_support(q, [hit], semantic_check=check))
+        embedding.embed_chunks.assert_called_once()
+        for row in embedding.embed_chunks.call_args.args[0]:
+            self.assertNotIn('TCP', row['text'])
+        embedding.embed_chunks.return_value.vectors[0].dot.return_value = .2
+        self.assertFalse(question_has_support('Tốc độ truyền TCP tối đa bao nhiêu?', [hit], semantic_check=check))
 
 
 class QAGroundingTests(TestCase):

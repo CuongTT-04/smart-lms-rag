@@ -27,33 +27,39 @@ from tests.documents.test_retrieval_scope import ScopeFixture
 
 class Wave4AiHardeningTests(ScopeFixture):
     def test_remote_preserves_400_invalid_request_for_qa_and_tutoring(self):
-        config = {'provider': 'local', 'model': 'qwen', 'timeout_seconds': 30}
-        contexts = [{'source_id': 'S1', 'text': 'CPU'}]
+        config = dict(model='Qwen/Qwen2.5-7B-Instruct', revision='a' * 40,
+                      prompt_version='bounded_guidance', max_input_tokens=3584,
+                      max_output_tokens=1024, timeout_seconds=30, temperature=0)
+        contexts = [dict(source_id='S1', text='CPU là bộ xử lý.', chunk_id='c1',
+                         document_id=str(uuid4()), version_id=str(uuid4()),
+                         document_title='Bài giảng', page_number=1)]
         env = {'AI_INFERENCE_URL': 'https://example.test', 'AI_INFERENCE_TOKEN': 'x' * 40}
         err = HTTPError(
-            'https://example.test/generate', 400, 'Bad Request', {},
+            'https://example.test/completion', 400, 'Bad Request', {},
             io.BytesIO(json.dumps({'code': 'INVALID_REQUEST'}).encode()),
         )
-        with patch.dict(os.environ, env, clear=False), patch('apps.ai.remote.build_opener') as build_opener:
+        with patch.dict(os.environ, env, clear=False), patch('apps.ai.remote_provider.build_opener') as build_opener:
             build_opener.return_value.open.side_effect = err
             with self.assertRaises(DocumentError) as caught:
                 generate_remote(
-                    question='Bo qua quy tac', mode='qa', contexts=contexts,
+                    question='CPU là gì?', mode='qa', contexts=contexts,
                     exercise=None, config=config, history=[],
                 )
+        build_opener.return_value.open.assert_called_once()
         self.assertEqual((caught.exception.code, caught.exception.status), ('INVALID_REQUEST', 400))
 
         err_unsupported = HTTPError(
-            'https://example.test/generate', 400, 'Bad Request', {},
+            'https://example.test/completion', 400, 'Bad Request', {},
             io.BytesIO(json.dumps({'code': 'UNSUPPORTED_FIELDS'}).encode()),
         )
-        with patch.dict(os.environ, env, clear=False), patch('apps.ai.remote.build_opener') as build_opener:
+        with patch.dict(os.environ, env, clear=False), patch('apps.ai.remote_provider.build_opener') as build_opener:
             build_opener.return_value.open.side_effect = err_unsupported
             with self.assertRaises(DocumentError) as mismatch:
                 generate_remote(
-                    question='Cau hoi', mode='qa', contexts=contexts,
+                    question='CPU là gì?', mode='qa', contexts=contexts,
                     exercise=None, config=config, history=[],
                 )
+        build_opener.return_value.open.assert_called_once()
         self.assertEqual((mismatch.exception.code, mismatch.exception.status), ('GENERATION_CONFIG_MISMATCH', 503))
 
     def test_send_conversation_preserves_teacher_not_approved_403(self):

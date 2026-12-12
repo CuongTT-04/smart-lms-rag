@@ -22,7 +22,7 @@ Phạm vi bao gồm nghiệp vụ LMS, xử lý học liệu và trợ lý theo 
 |---|---|
 | FR-xx | Yêu cầu chức năng của sản phẩm LMS. |
 | FR-Rxx | Đầu ra nghiên cứu, huấn luyện và đánh giá của đồ án; không phải chức năng dành cho người dùng LMS. |
-| FR-Xxx | Yêu cầu sản phẩm triển khai sau MVP; mã được giữ để truy vết, không có nghĩa tùy chọn. |
+| FR-43–FR-44 | Yêu cầu sản phẩm triển khai sau MVP (video tương tác và nguồn kiến thức tổng quát), đánh số nối tiếp đồng bộ với quyển đồ án; bắt buộc hoàn thành ở bản cuối. |
 | NFR-xx | Yêu cầu phi chức năng hoặc tiêu chí chất lượng. |
 | P0 | Ưu tiên luồng tạo khóa học, tải học liệu và hỏi đáp có nguồn. |
 | P1 | Hoàn thiện nghiệp vụ học tập, quản lý và chất lượng của sản phẩm. |
@@ -83,11 +83,11 @@ Các yêu cầu phân quyền, bảo toàn dữ liệu và xử lý trạng thá
 
 | Mã | Yêu cầu | Tiêu chí chấp nhận | Use case | Ưu tiên |
 |---|---|---|---|---|
-| FR-18 | Mỗi yêu cầu trợ lý phải được xác định phạm vi khóa học và học liệu theo quyền hiện tại của người gửi. | Backend xác định quyền lớp/học liệu và chính sách theo tài khoản hiện hành. Mọi nhánh retrieval, tóm tắt, ngữ cảnh, lịch sử và cache loại dữ liệu ngoài quyền/đáp án riêng; kiểm tra lại trước khi trả. Nhánh kiến thức tổng quát được tách riêng, không đọc học liệu ngoài quyền. | UC-13–UC-17, UC-X04 | P0 |
+| FR-18 | Mỗi yêu cầu trợ lý phải được xác định phạm vi khóa học và học liệu theo quyền hiện tại của người gửi. | Backend xác định quyền lớp/học liệu và chính sách theo tài khoản hiện hành. Mọi nhánh retrieval, tóm tắt, ngữ cảnh, lịch sử và cache loại dữ liệu ngoài quyền/đáp án riêng; kiểm tra lại trước khi trả. Nhánh kiến thức tổng quát được tách riêng, không đọc học liệu ngoài quyền. | UC-13–UC-17, UC-31 | P0 |
 | FR-19 | Học viên phải có thể hỏi đáp nội dung trong học liệu khóa học. | Hệ thống nhận câu hỏi, truy xuất bằng chứng và trả câu trả lời theo phạm vi được chọn; lưu/hiển thị trạng thái xử lý khi yêu cầu chưa hoàn thành. | UC-13 | P0 |
-| FR-20 | Trợ lý phải có nhánh xử lý câu hỏi mơ hồ, thiếu bằng chứng hoặc ngoài phạm vi học liệu. | Trong chế độ học liệu, câu hỏi mơ hồ yêu cầu làm rõ, thiếu nguồn thông báo giới hạn. Nếu học viên chọn nguồn kiến thức tổng quát theo FR-X04 thì ghi nhãn riêng; không tự fallback mà trình bày câu trả lời như đã được học liệu chứng minh. | UC-13–UC-14 | P0 |
+| FR-20 | Trợ lý phải có nhánh xử lý câu hỏi mơ hồ, thiếu bằng chứng hoặc ngoài phạm vi học liệu. | Trong chế độ học liệu, câu hỏi mơ hồ yêu cầu làm rõ, thiếu nguồn thông báo giới hạn. Nếu học viên chọn nguồn kiến thức tổng quát theo FR-44 thì ghi nhãn riêng; không tự fallback mà trình bày câu trả lời như đã được học liệu chứng minh. | UC-13–UC-14 | P0 |
 | FR-21 | Câu trả lời sử dụng học liệu phải có thông tin trích dẫn tương ứng. | Câu trả lời dùng học liệu hiển thị tên tài liệu, phiên bản, vị trí trang/slide/mục/đoạn và tham chiếu nguồn. Citation thuộc bằng chứng hợp lệ, đúng quyền; không gán trang PDF cho DOCX khi không có bản phân trang. Nguồn hỗ trợ nhận định được đánh giá riêng ở NFR-29. | UC-12–UC-15 | P0 |
-| FR-22 | Trợ lý phải cung cấp gợi ý làm bài theo mức trợ giúp được phép. | Học viên có thể nhận gợi nhắc khái niệm/bước tiếp theo theo chính sách bài hoặc mốc video. Lấy trạng thái từ backend, loại đáp án riêng; bài đang thi/tắt trợ giúp được xử lý theo chính sách, không tự coi là được giải toàn bộ. | UC-14, UC-X03 | P1 |
+| FR-22 | Trợ lý phải cung cấp gợi ý làm bài theo mức trợ giúp được phép. | Học viên có thể nhận gợi nhắc khái niệm/bước tiếp theo theo chính sách bài hoặc mốc video. Lấy trạng thái từ backend, loại đáp án riêng; bài đang thi/tắt trợ giúp được xử lý theo chính sách, không tự coi là được giải toàn bộ. | UC-14, UC-30 | P1 |
 | FR-23 | Giáo viên phải có thể thiết lập học liệu được sử dụng và chính sách trợ giúp của trợ lý trong khóa học. | Cấu hình phân biệt tài liệu học viên và tài liệu riêng/đáp án; lưu chính sách có phiên bản, áp dụng trong các yêu cầu tiếp theo; không cho phép cấu hình bỏ qua quyền nền tảng. | UC-17 | P1 |
 | FR-24 | Học viên phải có thể yêu cầu tóm tắt tài liệu hoặc phạm vi nội dung được chọn. | Tóm tắt một tài liệu hoặc phạm vi trang/slide/mục được chọn. MVP dùng PDF; bản cuối áp dụng các định dạng được hỗ trợ, tối đa 10.000 token nguồn và 20 trang/slide khi định dạng có đơn vị đó. Kiểm tra quyền/độ bao phủ, gắn nguồn; vượt giới hạn yêu cầu thu hẹp, ngắt thì báo phần thiếu. | UC-15 | P1 |
 | FR-25 | Hệ thống phải cho học viên lưu, xem lại và tiếp tục hội thoại cá nhân. | Hội thoại/lượt trao đổi gắn học viên và khóa học, được giữ sau restart; học viên có thể xóa lịch sử của mình. Khi mở/tiếp tục phải kiểm tra quyền hiện tại; lớp mất quyền hoặc nguồn đã gỡ không được trả lại từ lịch sử/cache. Giáo viên/admin không mặc định đọc toàn bộ hội thoại. | UC-16 | P1 |
@@ -130,8 +130,8 @@ Các yêu cầu này được thực hiện qua công cụ hoặc notebook nghi�
 
 | Mã | Yêu cầu | Tiêu chí chấp nhận khi triển khai | Use case | Ưu tiên |
 |---|---|---|---|---|
-| FR-X03 | Hệ thống phải hỗ trợ video có câu hỏi tại các mốc thời gian. | Giáo viên quản lý video và mốc hỏi trong bài học; player dừng tại mốc, nhận câu trả lời rồi cho tiếp tục theo cấu hình. Trả lời sai có thể nhận gợi ý được phép hoặc quay lại đoạn đã chỉ định. Mốc/sự kiện gắn học viên và phiên bản, tua/tải lại không tăng tiến độ sai; không để đáp án riêng trong dữ liệu player. | UC-X03 | P1 |
-| FR-X04 | Trợ lý phải hỗ trợ lựa chọn nguồn kiến thức tổng quát riêng trong chế độ hỏi đáp. | Mặc định dùng học liệu. Khi thiếu nguồn, học viên có thể chủ động chọn nguồn tổng quát; phản hồi ghi chưa được xác nhận bằng học liệu, không có citation khóa học giả. Tất cả chính sách bài tập, quyền và quota vẫn áp dụng; không dùng lựa chọn này để lấy đáp án riêng. | UC-X04 | P1 |
+| FR-43 | Hệ thống phải hỗ trợ video có câu hỏi tại các mốc thời gian. | Giáo viên quản lý video và mốc hỏi trong bài học; player dừng tại mốc, nhận câu trả lời rồi cho tiếp tục theo cấu hình. Trả lời sai có thể nhận gợi ý được phép hoặc quay lại đoạn đã chỉ định. Mốc/sự kiện gắn học viên và phiên bản, tua/tải lại không tăng tiến độ sai; không để đáp án riêng trong dữ liệu player. | UC-30 | P1 |
+| FR-44 | Trợ lý phải hỗ trợ lựa chọn nguồn kiến thức tổng quát riêng trong chế độ hỏi đáp. | Mặc định dùng học liệu. Khi thiếu nguồn, học viên có thể chủ động chọn nguồn tổng quát; phản hồi ghi chưa được xác nhận bằng học liệu, không có citation khóa học giả. Tất cả chính sách bài tập, quyền và quota vẫn áp dụng; không dùng lựa chọn này để lấy đáp án riêng. | UC-31 | P1 |
 
 ### 3.9. Chính sách học liệu và watermark
 
@@ -301,8 +301,8 @@ Ngoài các kịch bản AC, phần hoàn thiện sản phẩm phải đạt FIN
 | RES-02 | FR-R02 | NFR-14, NFR-21–NFR-22, NFR-25 |
 | RES-03 | FR-R03 | NFR-08, NFR-24–NFR-30 |
 | RES-04 | FR-R04 | NFR-05, NFR-23–NFR-25, NFR-27–NFR-32 |
-| UC-X03 | FR-X03 | NFR-01, NFR-12, NFR-18–NFR-20 |
-| UC-X04 | FR-X04 | NFR-01, NFR-04, NFR-06, NFR-08 |
+| UC-30 | FR-43 | NFR-01, NFR-12, NFR-18–NFR-20 |
+| UC-31 | FR-44 | NFR-01, NFR-04, NFR-06, NFR-08 |
 
 Ma trận giúp kiểm tra mỗi use case đã có yêu cầu cụ thể và xác định phần nào cần cập nhật khi thay đổi phạm vi. Các NFR dùng chung như triển khai và kiểm thử còn áp dụng cho toàn bộ chức năng được chọn, không chỉ các liên kết tiêu biểu trong bảng.
 
@@ -323,7 +323,7 @@ MVP không thay thế phạm vi sản phẩm cuối. Video tương tác đã đ�
 
 ## 8. Kết quả phân tích và hướng hoàn thiện SRS
 
-Phần phân tích xác định 40 yêu cầu chức năng sản phẩm (FR-01–FR-38 và FR-X03–FR-X04), 4 đầu ra nghiên cứu và 32 yêu cầu phi chức năng. Các yêu cầu được liên kết với use cases và có cách kiểm chứng để hỗ trợ thiết kế, triển khai và nghiệm thu sản phẩm cuối; bộ MVP được dùng cho mốc tích hợp đầu tiên.
+Phần phân tích xác định 40 yêu cầu chức năng sản phẩm trong SRS (FR-01–FR-38 và FR-43–FR-44; các mã FR-39–FR-42 bổ sung tương ứng UC-26–UC-29 trong quyển đồ án), 4 đầu ra nghiên cứu và 32 yêu cầu phi chức năng. Các yêu cầu được liên kết với use cases và có cách kiểm chứng để hỗ trợ thiết kế, triển khai và nghiệm thu sản phẩm cuối; bộ MVP được dùng cho mốc tích hợp đầu tiên.
 
 Danh mục và ma trận truy vết đã được sử dụng để hoàn thiện phạm vi MVP và SRS phiên bản 1.3. Ở bước tiếp theo, nhóm thiết kế và triển khai theo các yêu cầu được chọn, kiểm chứng mục tiêu định lượng trên development và đánh giá bằng test độc lập. Quyền truy cập, dữ liệu học tập và khả năng xử lý lỗi là những điều kiện phải được kiểm tra trong các luồng đã chọn.
 

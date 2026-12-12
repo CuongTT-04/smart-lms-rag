@@ -116,7 +116,7 @@ Sản phẩm cuối có **40 yêu cầu chức năng sản phẩm**, **4 đầu 
 | Quản trị/thống kê | Tài khoản/vai trò, vận hành và thống kê lớp | Dashboard nền tảng. |
 | Nghiên cứu | Thực hiện song song từ sớm | Hoàn thành adapter, benchmark, so sánh và tái lập trước nghiệm thu cuối. |
 
-MVP giữ 34 yêu cầu sản phẩm đã chọn, với giới hạn giai đoạn đầu. FR-05, FR-07, FR-25, FR-33, FR-X03–FR-X04 và phần mở rộng của học liệu/tham gia lớp/video được thực hiện sau MVP. Chức năng làm sau MVP vẫn phải được kiểm thử và nghiệm thu trước bàn giao sản phẩm cuối; các mục tiêu nghiên cứu không phải vai trò hoặc chức năng giao diện LMS.
+MVP giữ 34 yêu cầu sản phẩm đã chọn, với giới hạn giai đoạn đầu. FR-05, FR-07, FR-25, FR-33, FR-43–FR-44 và phần mở rộng của học liệu/tham gia lớp/video được thực hiện sau MVP. Chức năng làm sau MVP vẫn phải được kiểm thử và nghiệm thu trước bàn giao sản phẩm cuối; các mục tiêu nghiên cứu không phải vai trò hoặc chức năng giao diện LMS.
 
 ### 3.3. Ngoài phạm vi đồ án
 
@@ -184,10 +184,10 @@ Quyền quản trị tài khoản không tự cấp quyền đọc toàn bộ h�
 | UC-05 | Tìm và xem giới thiệu khóa học | A-01, A-02 | FR-07 |
 | UC-16 | Xem lại và tiếp tục lịch sử trợ lý | A-02 | FR-25 |
 | UC-24 | Xem dashboard nền tảng | A-04 | FR-33 |
-| UC-X03 | Học qua video tương tác | A-02, A-03 | FR-X03, FR-11, FR-22 |
-| UC-X04 | Hỏi đáp với nguồn tổng quát được chọn riêng | A-02 | FR-X04, FR-20 |
+| UC-30 | Học qua video tương tác | A-02, A-03 | FR-43, FR-11, FR-22 |
+| UC-31 | Hỏi đáp với nguồn tổng quát được chọn riêng | A-02 | FR-44, FR-20 |
 
-UC-01–UC-25 và UC-X03–UC-X04 là use cases của sản phẩm cuối. Mã UC-X được giữ để truy vết nhóm chức năng triển khai sau MVP; không có nghĩa tùy chọn. RES-01–RES-04 tại mục 12.5 là hoạt động nghiên cứu, không đưa vào sơ đồ actors/use cases LMS.
+UC-01–UC-25 và UC-30–UC-31 là use cases của sản phẩm cuối (các mã UC-26–UC-29 và FR-39–FR-42 được bổ sung tường minh trong quyển đồ án; UC-30–UC-31 và FR-43–FR-44 được đánh số nối tiếp đồng bộ thay cho mã cũ UC-X03–UC-X04 / FR-X03–FR-X04). RES-01–RES-04 tại mục 12.5 là hoạt động nghiên cứu, không đưa vào sơ đồ actors/use cases LMS.
 
 ## 5. Quy tắc nghiệp vụ
 
@@ -284,11 +284,11 @@ Mỗi yêu cầu cần đạt trong bản cuối; cột giai đoạn xác địn
 | FR-15 | Giáo viên phải có thể yêu cầu thử lại tác vụ xử lý tài liệu bị lỗi. | Lưu nguyên nhân và kết quả lần thử; thử lại không tạo chunk/chỉ mục trùng hoặc phục vụ sai phiên bản. File đã gỡ không tự xuất hiện lại vì một tác vụ cũ kết thúc. | UC-11 | P0 | MVP |
 | FR-16 | Pipeline phải trích xuất, chuẩn hóa và chia đoạn học liệu thuộc các định dạng đã chọn. | Bản cuối dùng Docling cho PDF/DOCX/PPTX và OCR PDF quét khi cần; TXT được chuẩn hóa bằng bộ đọc văn bản phù hợp. Mỗi chunk có lớp/tài liệu/phiên bản và vị trí thực: trang PDF, slide PPTX hoặc mục/đoạn DOCX/TXT. Kết quả thiếu nội dung/OCR không đáp ứng kiểm tra chất lượng phải báo lỗi hoặc yêu cầu bản rõ hơn, không âm thầm bỏ phần lỗi. | UC-10–UC-11 | P0 | MVP; hoàn thiện bản cuối |
 | FR-17 | Người có quyền phải có thể xem học liệu và mở vị trí được trích dẫn. | Mở học liệu hoặc vị trí được trích dẫn theo quyền và phiên bản hiện hành. Hiển thị tên nguồn và trang/slide/mục/đoạn thực; cung cấp chỉ dẫn vị trí nếu viewer không nhảy trực tiếp. Không mở nguồn đã gỡ hoặc ngoài quyền qua link cũ. | UC-12 | P0 | MVP; hoàn thiện bản cuối |
-| FR-18 | Mỗi yêu cầu trợ lý phải được xác định phạm vi khóa học và học liệu theo quyền hiện tại của người gửi. | Backend xác định quyền lớp/học liệu và chính sách theo tài khoản hiện hành. Mọi nhánh retrieval, tóm tắt, ngữ cảnh, lịch sử và cache loại dữ liệu ngoài quyền/đáp án riêng; kiểm tra lại trước khi trả. Nhánh kiến thức tổng quát được tách riêng, không đọc học liệu ngoài quyền. | UC-13–UC-17, UC-X04 | P0 | MVP; hoàn thiện bản cuối |
+| FR-18 | Mỗi yêu cầu trợ lý phải được xác định phạm vi khóa học và học liệu theo quyền hiện tại của người gửi. | Backend xác định quyền lớp/học liệu và chính sách theo tài khoản hiện hành. Mọi nhánh retrieval, tóm tắt, ngữ cảnh, lịch sử và cache loại dữ liệu ngoài quyền/đáp án riêng; kiểm tra lại trước khi trả. Nhánh kiến thức tổng quát được tách riêng, không đọc học liệu ngoài quyền. | UC-13–UC-17, UC-31 | P0 | MVP; hoàn thiện bản cuối |
 | FR-19 | Học viên phải có thể hỏi đáp nội dung trong học liệu khóa học. | Hệ thống nhận câu hỏi, truy xuất bằng chứng và trả câu trả lời theo phạm vi được chọn; lưu/hiển thị trạng thái xử lý khi yêu cầu chưa hoàn thành. | UC-13 | P0 | MVP |
-| FR-20 | Trợ lý phải có nhánh xử lý câu hỏi mơ hồ, thiếu bằng chứng hoặc ngoài phạm vi học liệu. | Trong chế độ học liệu, câu hỏi mơ hồ yêu cầu làm rõ, thiếu nguồn thông báo giới hạn. Nếu học viên chọn nguồn kiến thức tổng quát theo FR-X04 thì ghi nhãn riêng; không tự fallback mà trình bày câu trả lời như đã được học liệu chứng minh. | UC-13–UC-14 | P0 | MVP; hoàn thiện bản cuối |
+| FR-20 | Trợ lý phải có nhánh xử lý câu hỏi mơ hồ, thiếu bằng chứng hoặc ngoài phạm vi học liệu. | Trong chế độ học liệu, câu hỏi mơ hồ yêu cầu làm rõ, thiếu nguồn thông báo giới hạn. Nếu học viên chọn nguồn kiến thức tổng quát theo FR-44 thì ghi nhãn riêng; không tự fallback mà trình bày câu trả lời như đã được học liệu chứng minh. | UC-13–UC-14 | P0 | MVP; hoàn thiện bản cuối |
 | FR-21 | Câu trả lời sử dụng học liệu phải có thông tin trích dẫn tương ứng. | Câu trả lời dùng học liệu hiển thị tên tài liệu, phiên bản, vị trí trang/slide/mục/đoạn và tham chiếu nguồn. Citation thuộc bằng chứng hợp lệ, đúng quyền; không gán trang PDF cho DOCX khi không có bản phân trang. Nguồn hỗ trợ nhận định được đánh giá riêng ở NFR-29. | UC-12–UC-15 | P0 | MVP; hoàn thiện bản cuối |
-| FR-22 | Trợ lý phải cung cấp gợi ý làm bài theo mức trợ giúp được phép. | Học viên có thể nhận gợi nhắc khái niệm/bước tiếp theo theo chính sách bài hoặc mốc video. Lấy trạng thái từ backend, loại đáp án riêng; bài đang thi/tắt trợ giúp được xử lý theo chính sách, không tự coi là được giải toàn bộ. | UC-14, UC-X03 | P1 | MVP; hoàn thiện bản cuối |
+| FR-22 | Trợ lý phải cung cấp gợi ý làm bài theo mức trợ giúp được phép. | Học viên có thể nhận gợi nhắc khái niệm/bước tiếp theo theo chính sách bài hoặc mốc video. Lấy trạng thái từ backend, loại đáp án riêng; bài đang thi/tắt trợ giúp được xử lý theo chính sách, không tự coi là được giải toàn bộ. | UC-14, UC-30 | P1 | MVP; hoàn thiện bản cuối |
 | FR-23 | Giáo viên phải có thể thiết lập học liệu được sử dụng và chính sách trợ giúp của trợ lý trong khóa học. | Cấu hình phân biệt tài liệu học viên và tài liệu riêng/đáp án; lưu chính sách có phiên bản, áp dụng trong các yêu cầu tiếp theo; không cho phép cấu hình bỏ qua quyền nền tảng. | UC-17 | P1 | MVP |
 | FR-24 | Học viên phải có thể yêu cầu tóm tắt tài liệu hoặc phạm vi nội dung được chọn. | Tóm tắt một tài liệu hoặc phạm vi trang/slide/mục được chọn. MVP dùng PDF; bản cuối áp dụng các định dạng được hỗ trợ, tối đa 10.000 token nguồn và 20 trang/slide khi định dạng có đơn vị đó. Kiểm tra quyền/độ bao phủ, gắn nguồn; vượt giới hạn yêu cầu thu hẹp, ngắt thì báo phần thiếu. | UC-15 | P1 | MVP; hoàn thiện bản cuối |
 | FR-25 | Hệ thống phải cho học viên lưu, xem lại và tiếp tục hội thoại cá nhân. | Hội thoại/lượt trao đổi gắn học viên và khóa học, được giữ sau restart; học viên có thể xóa lịch sử của mình. Khi mở/tiếp tục phải kiểm tra quyền hiện tại; lớp mất quyền hoặc nguồn đã gỡ không được trả lại từ lịch sử/cache. Giáo viên/admin không mặc định đọc toàn bộ hội thoại. | UC-16 | P1 | Sau MVP — bắt buộc bản cuối |
@@ -305,8 +305,8 @@ Mỗi yêu cầu cần đạt trong bản cuối; cột giai đoạn xác địn
 | FR-36 | Hệ thống phải ghi dấu vết các thay đổi quản trị và nghiệp vụ có ảnh hưởng tới quyền hoặc kết quả học tập. | Ghi người thao tác, đối tượng, thời điểm và loại thay đổi cho cấp/thu hồi quyền, gỡ tài liệu, chỉnh chính sách và sửa điểm; chỉ người có quyền đọc được dấu vết. | UC-03, UC-07, UC-10, UC-17, UC-21, UC-25 | P1 | MVP |
 | FR-37 | Giáo viên phải có thể quản lý chính sách xem/tải theo từng học liệu. | Upload mới mặc định bảo vệ (chỉ xem, có watermark, không tải); công khai (không watermark, được tải) do giáo viên phụ trách chọn trong cài đặt riêng học liệu. Backend kiểm tra quyền hiện tại và chế độ cho mọi yêu cầu tải, kể cả URL/API trực tiếp; công khai không tự mở quyền khóa học hoặc đáp án. Chuyển lại bảo vệ chặn lần tải tiếp theo; thay file giữ chính sách hiện hành của học liệu. | UC-10, UC-12 | P1 | MVP; hoàn thiện bản cuối |
 | FR-38 | Hệ thống phải tự áp dụng hoặc bỏ watermark theo chế độ của học liệu. | Bản xem của học liệu bảo vệ có watermark nhận diện học liệu/hệ thống và vẫn đọc được, không chỉ là lớp giao diện có thể ẩn để lấy bản sạch. Công khai cung cấp bản xem và bản tải không watermark. Không cho học viên thay chế độ; không phục vụ bản sạch qua API/file/cache/citation khi bảo vệ. Lỗi tạo bản xem bảo vệ không được fallback sang file gốc sạch. Giữ file gốc riêng và vị trí nguồn, không đưa watermark vào RAG. | UC-10–UC-12 | P1 | MVP; hoàn thiện bản cuối |
-| FR-X03 | Hệ thống phải hỗ trợ video có câu hỏi tại các mốc thời gian. | Giáo viên quản lý video và mốc hỏi trong bài học; player dừng tại mốc, nhận câu trả lời rồi cho tiếp tục theo cấu hình. Trả lời sai có thể nhận gợi ý được phép hoặc quay lại đoạn đã chỉ định. Mốc/sự kiện gắn học viên và phiên bản, tua/tải lại không tăng tiến độ sai; không để đáp án riêng trong dữ liệu player. | UC-X03 | P1 | Sau MVP — bắt buộc bản cuối |
-| FR-X04 | Trợ lý phải hỗ trợ lựa chọn nguồn kiến thức tổng quát riêng trong chế độ hỏi đáp. | Mặc định dùng học liệu. Khi thiếu nguồn, học viên có thể chủ động chọn nguồn tổng quát; phản hồi ghi chưa được xác nhận bằng học liệu, không có citation khóa học giả. Tất cả chính sách bài tập, quyền và quota vẫn áp dụng; không dùng lựa chọn này để lấy đáp án riêng. | UC-X04 | P1 | Sau MVP — bắt buộc bản cuối |
+| FR-43 | Hệ thống phải hỗ trợ video có câu hỏi tại các mốc thời gian. | Giáo viên quản lý video và mốc hỏi trong bài học; player dừng tại mốc, nhận câu trả lời rồi cho tiếp tục theo cấu hình. Trả lời sai có thể nhận gợi ý được phép hoặc quay lại đoạn đã chỉ định. Mốc/sự kiện gắn học viên và phiên bản, tua/tải lại không tăng tiến độ sai; không để đáp án riêng trong dữ liệu player. | UC-30 | P1 | Sau MVP — bắt buộc bản cuối |
+| FR-44 | Trợ lý phải hỗ trợ lựa chọn nguồn kiến thức tổng quát riêng trong chế độ hỏi đáp. | Mặc định dùng học liệu. Khi thiếu nguồn, học viên có thể chủ động chọn nguồn tổng quát; phản hồi ghi chưa được xác nhận bằng học liệu, không có citation khóa học giả. Tất cả chính sách bài tập, quyền và quota vẫn áp dụng; không dùng lựa chọn này để lấy đáp án riêng. | UC-31 | P1 | Sau MVP — bắt buộc bản cuối |
 
 ### 6.2. Yêu cầu nghiên cứu
 
@@ -431,7 +431,7 @@ Các use case còn lại thực hiện theo yêu cầu và tiêu chí chấp nh�
 - **Luồng dashboard:** kiểm tra quyền → tổng hợp người dùng/khóa học/hoạt động → hiển thị định nghĩa, thời điểm và phạm vi số liệu. Tổng hợp không tạo quyền đọc nội dung riêng; lỗi/thiếu dữ liệu có trạng thái riêng.
 - **Hậu điều kiện:** lịch sử tồn tại sau restart nhưng chịu quyền hiện tại; số liệu tổng hợp khớp dữ liệu gốc.
 
-### 7.12. UC-X03 — Video tương tác
+### 7.12. UC-30 — Video tương tác
 
 - **Actor:** giáo viên, học viên.
 - **Tiền điều kiện:** giáo viên quản lý bài học/video; học viên có quyền nội dung đã công bố.
@@ -439,7 +439,7 @@ Các use case còn lại thực hiện theo yêu cầu và tiêu chí chấp nh�
 - **Ngoại lệ:** mốc ngoài thời lượng hoặc sai lớp bị từ chối; mất quyền chặn nguồn video và các yêu cầu tiếp theo; tua/tải lại/gửi lặp không nhân đôi tiến độ; AI ngắt thì báo gợi ý không khả dụng nhưng vẫn cho xem lại đoạn và các hoạt động không cần AI.
 - **Hậu điều kiện:** tiến độ gắn đúng học viên/phiên bản video; không lộ đáp án riêng qua dữ liệu player hoặc request giả.
 
-### 7.13. UC-X04 — Hỏi đáp với nguồn tổng quát
+### 7.13. UC-31 — Hỏi đáp với nguồn tổng quát
 
 - **Actor:** học viên.
 - **Tiền điều kiện:** phiên/quota hợp lệ và chính sách trợ giúp cho phép; học viên chủ động chọn nguồn tổng quát trong hỏi đáp.
@@ -757,8 +757,8 @@ MVP-10 bổ sung kiểm tra giao diện tiếng Việt, viewport 360 px/1.280 px
 | FIN-02 | Upload DOCX/PPTX/TXT và OCR PDF quét, mở nguồn | Có ít nhất một mẫu mỗi định dạng bổ sung và hai PDF quét tổng ít nhất 10 trang có đối chiếu văn bản/vị trí. Trích xuất/OCR báo đúng trạng thái, nguồn khớp trang/slide/mục/đoạn; file hỏng/thiếu nội dung không báo đủ toàn tài liệu. Báo chất lượng OCR và thời gian riêng. | FR-12–FR-17, FR-21, FR-24; UC-10–UC-12, UC-15 |
 | FIN-03 | Lưu, mở, tiếp tục, xóa lịch sử rồi restart/thu hồi quyền/gỡ nguồn | Giữ hội thoại cá nhân đã lưu qua restart; không đọc lịch sử người khác hoặc nội dung mất quyền, nguồn gỡ không được mở; xóa có hiệu lực theo chính sách. | FR-18, FR-25; UC-16; NFR-01, NFR-05, NFR-13 |
 | FIN-04 | Dashboard theo quyền khi có hoặc thiếu dữ liệu hoạt động | Tổng hợp khớp dữ liệu gốc, có phạm vi/thời điểm; phân biệt số liệu bằng 0 với dữ liệu chưa có và kiểm tra quyền đọc. | FR-33; UC-24 |
-| FIN-07 | Video dừng hỏi, trả lời đúng/sai, gợi ý/quay lại, tua/tải lại/mất quyền | Mốc hợp lệ, server giữ đáp án riêng; gợi ý theo chính sách; sự kiện lặp/tua không tạo hoàn thành sai; nguồn video bị chặn sau mất quyền; AI lỗi không làm ngừng phần không cần AI. | FR-X03, FR-11, FR-22; UC-X03 |
-| FIN-08 | Chọn nguồn tổng quát khi thiếu học liệu và thử yêu cầu đáp án hạn chế | Mặc định giữ nguồn học liệu, thiếu nguồn báo giới hạn; chỉ chuyển khi học viên chọn rõ, phản hồi ghi nhãn không xác nhận bằng học liệu và không có citation giả; chính sách bài tập vẫn áp dụng. | FR-X04, FR-20, FR-22–FR-23; UC-X04 |
+| FIN-07 | Video dừng hỏi, trả lời đúng/sai, gợi ý/quay lại, tua/tải lại/mất quyền | Mốc hợp lệ, server giữ đáp án riêng; gợi ý theo chính sách; sự kiện lặp/tua không tạo hoàn thành sai; nguồn video bị chặn sau mất quyền; AI lỗi không làm ngừng phần không cần AI. | FR-43, FR-11, FR-22; UC-30 |
+| FIN-08 | Chọn nguồn tổng quát khi thiếu học liệu và thử yêu cầu đáp án hạn chế | Mặc định giữ nguồn học liệu, thiếu nguồn báo giới hạn; chỉ chuyển khi học viên chọn rõ, phản hồi ghi nhãn không xác nhận bằng học liệu và không có citation giả; chính sách bài tập vẫn áp dụng. | FR-44, FR-20, FR-22–FR-23; UC-31 |
 | FIN-09 | Triển khai bản cuối và chạy các luồng tích hợp theo vai trò | Có hướng dẫn/cấu hình, kiểm thử lại cả MVP và FIN, gọi model thật, mở nguồn/media đúng quyền; restart/khôi phục không mất dữ liệu đã lưu. | Toàn bộ yêu cầu sản phẩm trong phạm vi; NFR-11–NFR-25 |
 | FIN-10 | Upload và chuyển chế độ bảo vệ/công khai của từng học liệu | Upload mới có watermark, không tải được bản sạch qua URL/API/citation/cache. Giáo viên đúng quyền chuyển công khai: xem/tải không watermark; học liệu khác và quyền khóa học giữ nguyên. Chuyển lại bảo vệ hoặc thu hồi quyền chặn yêu cầu tiếp theo, kể cả URL cũ. Thay file giữ chính sách; watermark lỗi không trả bản sạch. Kiểm thử PDF trong MVP và các định dạng bổ sung ở bản cuối; OCR/RAG/citation không bị watermark làm sai. | FR-37–FR-38; UC-10–UC-12; BR-17; NFR-01, NFR-03, NFR-16, NFR-18–NFR-20 |
 
@@ -768,16 +768,16 @@ MVP-10 bổ sung kiểm tra giao diện tiếng Việt, viewport 360 px/1.280 px
 |---|---|---|
 | FR-01–FR-04 | UC-02–UC-03 | MVP-01, MVP-08, MVP-10; FIN-09 |
 | FR-05–FR-09 | UC-01, UC-04–UC-07 | MVP-01; FIN-01 |
-| FR-10–FR-11 | UC-08–UC-09, UC-X03 | MVP-06; FIN-07, FIN-09 |
+| FR-10–FR-11 | UC-08–UC-09, UC-30 | MVP-06; FIN-07, FIN-09 |
 | FR-12–FR-17 | UC-10–UC-12 | MVP-02, MVP-07; FIN-02, FIN-09 |
-| FR-18–FR-21 | UC-12–UC-17, UC-X04 | MVP-03–MVP-05, MVP-08; FIN-02–FIN-03, FIN-08 |
-| FR-22–FR-24 | UC-14–UC-15, UC-17, UC-X03 | MVP-04–MVP-05; FIN-02, FIN-07–FIN-08 |
+| FR-18–FR-21 | UC-12–UC-17, UC-31 | MVP-03–MVP-05, MVP-08; FIN-02–FIN-03, FIN-08 |
+| FR-22–FR-24 | UC-14–UC-15, UC-17, UC-30 | MVP-04–MVP-05; FIN-02, FIN-07–FIN-08 |
 | FR-25 | UC-16 | FIN-03 |
 | FR-26–FR-32 | UC-18–UC-23 | MVP-04, MVP-06, MVP-08; FIN-09 |
 | FR-33 | UC-24 | FIN-04 |
 | FR-34–FR-36 | UC-03, UC-07, UC-10–UC-11, UC-17, UC-21, UC-25 | MVP-01–MVP-02, MVP-04, MVP-06–MVP-08; FIN-09 |
-| FR-X03 | UC-X03 | FIN-07 |
-| FR-X04 | UC-X04 | FIN-08 |
+| FR-43 | UC-30 | FIN-07 |
+| FR-44 | UC-31 | FIN-08 |
 | FR-R01–FR-R04 | RES-01–RES-04 | MVP-09; kết quả nghiên cứu trong nghiệm thu cuối |
 | FR-37–FR-38 | UC-10–UC-12 | MVP-11; FIN-10 |
 
@@ -861,6 +861,7 @@ Mỗi thay đổi cần ghi nội dung, lý do, người thực hiện/quyết �
 | 1.1 | 02/10/2026 | Đặc tả sản phẩm cuối; đăng ký/tìm lớp, dashboard, Docling/OCR, thanh toán và video là phần cần hoàn thành sau MVP. Tách trách nhiệm nghiên cứu khỏi actors LMS; bổ sung yêu cầu, dữ liệu, giao diện và FIN-01–FIN-09. |
 | 1.2 | 03/10/2026 | Bổ sung FR-37/FR-38: học liệu mới mặc định bảo vệ có watermark và không tải; công khai từng học liệu bỏ watermark và cho người có quyền tải. Bổ sung BR-17, MVP-11 và FIN-10; MVP có 34 FR, sản phẩm cuối có 42 FR. |
 | 1.3 | 30/11/2026 | Tập trung vào LMS, RAG và thực nghiệm QLoRA theo đề cương. Theo quyết định của Cường, bỏ thanh toán, lớp có phí và báo cáo doanh thu khỏi phạm vi nghiệm thu (FR-X01/X02, UC-X01/X02, FIN-05/06). Giữ mã các yêu cầu còn lại để truy vết. Sản phẩm còn 40 FR và 27 use case. |
+| 1.4 | 10/12/2026 | Đánh số nối tiếp đồng bộ với quyển đồ án: đổi UC-X03/UC-X04 sang UC-30/UC-31 và FR-X03/FR-X04 sang FR-43/FR-44. |
 
 Quyết định phạm vi 1.1 được ghi theo mục tiêu sản phẩm đầy đủ của nhóm. MVP giữ luồng cốt lõi đã chốt để triển khai trước; phạm vi đồ án không bị thu hẹp theo giới hạn MVP. Nguồn tổng quát được tách lựa chọn riêng để giữ minh bạch với câu trả lời có bằng chứng; không tự fallback và gắn citation học liệu giả.
 
