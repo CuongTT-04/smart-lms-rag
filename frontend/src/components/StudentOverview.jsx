@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useContext, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Bell, BookOpen, CalendarClock, CheckCheck, ChevronRight, ClipboardList, GraduationCap, RefreshCw } from 'lucide-react'
 import { getStudentDashboard, courseErrorMessage } from '../services/course.service'
@@ -66,8 +67,8 @@ export default function StudentOverview({ user, courses, onCourses, onOpen, onOp
   ]
   return <section className="student-view student-overview" aria-labelledby="student-welcome">
     <div className="student-welcome"><div><span className="welcome-note"><span className="note-line" /> CHÀO MỪNG TRỞ LẠI</span><h1 id="student-welcome">Chào {user.full_name || user.username}!</h1><p>Tiếp nối buổi học, theo dõi hạn nộp và xem phản hồi của giáo viên.</p></div><button className="outline-button overview-refresh" type="button" onClick={() => setRevision(value => value + 1)}><RefreshCw size={16} />Cập nhật</button></div>
-    {error && <p className="overview-error" role="alert">{error}<button type="button" className="text-button" onClick={() => setRevision(value => value + 1)}>Thử lại</button></p>}
-    {actionError && <p className="overview-error" role="alert">{actionError}</p>}
+    {error && <StatusNotice variant="error" className="overview-error" role="alert">{error}<button type="button" className="text-button" onClick={() => setRevision(value => value + 1)}>Thử lại</button></StatusNotice>}
+    {actionError && <StatusNotice variant="error" className="overview-error" role="alert">{actionError}</StatusNotice>}
     <div className="student-stats-grid overview-stats">{stats.map(({ key, label, icon: Icon, title }) => <button className="student-stat-card overview-stat" type="button" key={key} data-stat={key} onClick={selectStat} disabled={!data} title={title}><span className="stat-icon green"><Icon size={20} /></span><span><strong>{data?.stats[key] ?? '—'}</strong><span>{label}</span></span></button>)}</div>
     {loading && <p className="overview-muted" role="status">Đang tải tiến độ và công việc của bạn…</p>}
     <div className="overview-columns"><div className="overview-main-column">

@@ -40,7 +40,7 @@ it('edits one class independently and keeps the draft when saving fails', async 
   await userEvent.click(dialog.getByLabelText('Yêu cầu giáo viên xét duyệt'))
   await userEvent.click(dialog.getByLabelText('Mở đăng ký'))
   await userEvent.click(dialog.getByRole('button', { name: 'Lưu chỉnh sửa' }))
-  expect(await dialog.findByRole('alert')).toBeVisible()
+  expect(await screen.findByRole('alert')).toBeVisible()
   expect(dialog.getByLabelText('Tên lớp')).toHaveValue('Tên mới')
   await userEvent.click(dialog.getByRole('button', { name: 'Lưu chỉnh sửa' }))
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

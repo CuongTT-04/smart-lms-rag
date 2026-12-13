@@ -67,6 +67,7 @@ describe('teacher home', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Tạo khóa học' }))
     expect(createCourse).toHaveBeenCalledWith({ title: 'Cơ sở dữ liệu', description: '' })
     expect(await screen.findByRole('heading', { name: 'Cơ sở dữ liệu' })).toBeVisible()
+    expect(screen.getByText('Đã tạo khóa học mới.').closest('.top-toast')).toHaveClass('top-toast-success')
   })
 
   it('updates course status and information', async () => {

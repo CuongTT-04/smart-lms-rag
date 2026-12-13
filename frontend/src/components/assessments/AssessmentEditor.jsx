@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import CustomSelect from '../CustomSelect'
@@ -27,7 +28,7 @@ export default function AssessmentEditor({ value, onSave, onClose }) {
       await onSave({ title: title.trim(), description, mode, kind, duration_seconds: unlimited ? null : Math.round(minutes * 60), hint, questions: kind === 'QUIZ' ? questions : [], due_at: new Date(due_at).toISOString() })
     } catch (err) { setError(courseErrorMessage(err)) } finally { setBusy(false) }
   }}>
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     <label>Tên bài tập<input required maxLength={255} value={form.title} disabled={busy} onChange={(e) => change('title', e.target.value)} /></label>
     <label>Đề bài / hướng dẫn<textarea rows={4} maxLength={10000} value={form.description} disabled={busy} onChange={(e) => change('description', e.target.value)} /></label>
     <div className="assessment-form-grid"><label>Loại bài<CustomSelect aria-label="Loại bài" value={form.kind} disabled={busy} onChange={(e) => { change('kind', e.target.value); if (e.target.value === 'QUIZ' && !form.questions.length) change('questions', [blankQuestion()]) }}><option value="QUIZ">Quiz trắc nghiệm</option><option value="TEXT">Tự luận / nộp file</option></CustomSelect></label>

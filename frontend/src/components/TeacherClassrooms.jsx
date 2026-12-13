@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, ChevronRight, GraduationCap, LoaderCircle, RefreshCw, Search, UsersRound } from 'lucide-react'
 import CustomSelect from './CustomSelect'
@@ -31,7 +32,7 @@ export default function TeacherClassrooms({ courses, onOpen }) {
       <CustomSelect aria-label="Lọc theo khóa học" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="ALL">Tất cả khóa học</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</CustomSelect>
       <button className="icon-button" type="button" aria-label="Tải lại danh sách lớp" onClick={() => { setLoading(true); setRevision((current) => current + 1) }} disabled={loading}><RefreshCw size={19} /></button>
     </div>
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {loading ? <p className="class-loading"><LoaderCircle className="spin" size={20} /> Đang tải lớp học...</p> : <>
       <p className="class-result-count">{visible.length} lớp học{filter !== 'ALL' || search ? ' phù hợp' : ''}</p>
       <div className="class-directory-grid">{visible.map(({ room, course }) => <button type="button" className="class-directory-card" key={room.id} onClick={() => onOpen(course, room)} aria-label={`Mở lớp ${room.name}`}>

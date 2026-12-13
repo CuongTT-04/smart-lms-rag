@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 
 const DEFAULT_FOCUS_SELECTOR = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
-const EXEMPT_OVERLAY_CLASSES = ['notification-toasts', 'custom-select-popup']
+const EXEMPT_OVERLAY_CLASSES = ['notification-toasts', 'top-toast-viewport', 'custom-select-popup']
 
 let nextId = 1
 const stack = []
@@ -80,14 +80,22 @@ function onDocumentKeyDown(event) {
       const entry = stack[i]
       const trap = entry.getTrapElement?.()
       if (!trap) continue
-      const nodes = getFocusable(trap, entry.focusSelector, entry.filterVisible)
+      const notices = [...document.querySelectorAll('.top-toast-viewport')]
+      const nodes = [...new Set([...getFocusable(trap, entry.focusSelector, entry.filterVisible),
+        ...notices.flatMap(node => getFocusable(node, entry.focusSelector, entry.filterVisible))])]
       if (!nodes.length) {
         event.preventDefault()
         return
       }
+      if (notices.some(node => node.querySelector('button, a[href]'))) {
+        event.preventDefault()
+        const index = nodes.indexOf(document.activeElement)
+        nodes[(index + (event.shiftKey ? -1 : 1) + nodes.length) % nodes.length].focus()
+        return
+      }
       const first = nodes[0]
       const last = nodes.at(-1)
-      if (!trap.contains(document.activeElement)) {
+      if (!nodes.includes(document.activeElement)) {
         event.preventDefault()
         ;(event.shiftKey ? last : first).focus()
       } else if (event.shiftKey && document.activeElement === first) {

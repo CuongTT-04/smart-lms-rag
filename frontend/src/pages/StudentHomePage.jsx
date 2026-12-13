@@ -1,3 +1,4 @@
+import StatusNotice from '../components/StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { useHistoryState } from '../hooks/useHistoryState'
 import { useOverlayLayer } from '../utils/overlayManager'
@@ -191,7 +192,7 @@ export default function StudentHomePage({ user, onLogout, onUserUpdated, onSessi
         </header>
 
         <div className="student-content">
-          {error && <div className="error-banner page-message" role="alert"><AlertCircle size={19} />{error}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setError('')}><X size={17} /></button></div>}
+          {error && <StatusNotice variant="error" className="error-banner page-message" role="alert"><AlertCircle size={19} />{error}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setError('')}><X size={17} /></button></StatusNotice>}
           {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={24} /> Đang tải không gian học tập...</div> : (
             <>
               {view === 'overview' && <StudentOverview user={user} courses={courses} onCourses={() => navigate('courses')} onOpen={openCourse} onOpenTarget={openDashboardTarget} />}

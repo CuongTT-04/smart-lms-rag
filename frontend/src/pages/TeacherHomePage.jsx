@@ -1,3 +1,4 @@
+import StatusNotice from '../components/StatusNotice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useHistoryState } from '../hooks/useHistoryState'
@@ -208,8 +209,8 @@ export default function TeacherHomePage({ user, onLogout, onUserUpdated, onSessi
 
         <div className="teacher-content">
           {!allowed && <TeacherApprovalBanner user={effective} accessKey={accessKey} check={check} onRefresh={refresh} onAccount={() => navigate('account')} />}
-          {error && <div className="error-banner page-message" role="alert"><AlertCircle size={19} />{error}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setError('')}><X size={17} /></button></div>}
-          {notice && <div className="success-banner page-message" role="status"><Check size={18} />{notice}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setNotice('')}><X size={17} /></button></div>}
+          {error && <StatusNotice variant="error" className="error-banner page-message" role="alert"><AlertCircle size={19} />{error}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setError('')}><X size={17} /></button></StatusNotice>}
+          {notice && <StatusNotice className="success-banner page-message" role="status"><Check size={18} />{notice}<button className="icon-button" aria-label="Đóng thông báo" onClick={() => setNotice('')}><X size={17} /></button></StatusNotice>}
           {loading ? <div className="dashboard-loading"><LoaderCircle className="spin" size={24} /> Đang tải không gian giảng dạy...</div> : (
             <>
               {view === 'overview' && <Overview user={effective} courses={displayCourses} members={displayMembers} stats={stats} onCreate={openCreate} onSeeAll={() => navigate('courses')} onOpen={openCourse} />}
@@ -222,7 +223,7 @@ export default function TeacherHomePage({ user, onLogout, onUserUpdated, onSessi
           )}
         </div>
       </div>
-      {allowed && createOpen === accessKey && <CreateCourseModal onClose={() => setCreateOpen(false)} onCreated={(course) => { setCourses((current) => [course, ...current]); setMembers((current) => ({ ...current, [course.id]: [] })); setCreateOpen(false); setNotice('Đã tạo khóa học mới.'); openCourse(course.id) }} />}
+      {allowed && createOpen === accessKey && <CreateCourseModal onClose={() => setCreateOpen(false)} onCreated={(course) => { setCourses((current) => [course, ...current]); setMembers((current) => ({ ...current, [course.id]: [] })); setCreateOpen(false); openCourse(course.id); setNotice('Đã tạo khóa học mới.') }} />}
     </main>
     </TeachingAccessContext.Provider>
   )
@@ -299,7 +300,7 @@ function CreateCourseModal({ onClose, onCreated }) {
     try { onCreated(await createCourse({ title: values.title.trim(), description: values.description })) }
     catch (requestError) { setError(courseErrorMessage(requestError)); setPending(false); lock.current = false }
   }
-  return createPortal(<div ref={layer} className="modal-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) onClose() }}><section ref={dialog} className="form-modal" role="dialog" aria-modal="true" aria-labelledby="create-course-title"><button className="icon-button modal-close" type="button" disabled={pending} onClick={onClose} aria-label="Đóng"><X size={20} /></button><span className="modal-icon"><BookOpen size={22} /></span><h2 id="create-course-title">Tạo khóa học mới</h2><p>Khóa học được tạo ở trạng thái bản nháp.</p><form onSubmit={submit}><label><span className="form-field-caption">Tên khóa học <span>*</span></span><input autoFocus maxLength={255} disabled={pending} value={values.title} onChange={(event) => setValues({ ...values, title: event.target.value })} placeholder="Ví dụ: Lập trình Python căn bản" /></label><label>Mô tả<textarea rows="4" disabled={pending} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} placeholder="Giới thiệu ngắn về nội dung khóa học" /></label>{error && <div className="error-banner" role="alert"><AlertCircle size={18} />{error}</div>}<div className="modal-actions"><button className="outline-button" type="button" disabled={pending} onClick={onClose}>Hủy</button><button className="solid-button" disabled={pending} type="submit">{pending ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />} Tạo khóa học</button></div></form></section></div>, document.body)
+  return createPortal(<div ref={layer} className="modal-layer" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pending) onClose() }}><section ref={dialog} className="form-modal" role="dialog" aria-modal="true" aria-labelledby="create-course-title"><button className="icon-button modal-close" type="button" disabled={pending} onClick={onClose} aria-label="Đóng"><X size={20} /></button><span className="modal-icon"><BookOpen size={22} /></span><h2 id="create-course-title">Tạo khóa học mới</h2><p>Khóa học được tạo ở trạng thái bản nháp.</p><form onSubmit={submit}><label><span className="form-field-caption">Tên khóa học <span>*</span></span><input autoFocus maxLength={255} disabled={pending} value={values.title} onChange={(event) => setValues({ ...values, title: event.target.value })} placeholder="Ví dụ: Lập trình Python căn bản" /></label><label>Mô tả<textarea rows="4" disabled={pending} value={values.description} onChange={(event) => setValues({ ...values, description: event.target.value })} placeholder="Giới thiệu ngắn về nội dung khóa học" /></label>{error && <StatusNotice variant="error" className="error-banner" role="alert"><AlertCircle size={18} />{error}</StatusNotice>}<div className="modal-actions"><button className="outline-button" type="button" disabled={pending} onClick={onClose}>Hủy</button><button className="solid-button" disabled={pending} type="submit">{pending ? <LoaderCircle className="spin" size={18} /> : <BookOpen size={18} />} Tạo khóa học</button></div></form></section></div>, document.body)
 }
 
 function CourseDetail({ course, members, onBack, onUpdated, onRefreshMembers, onError, onNotice, onOpenClassroom }) {

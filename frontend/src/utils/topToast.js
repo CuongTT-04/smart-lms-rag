@@ -46,13 +46,14 @@ function promoteFromQueue() {
   }
 }
 
-export function pushTopToast({ variant = 'success', message, durationMs = AUTO_DISMISS_MS }) {
+export function pushTopToast({ variant = 'success', message, content = null, durationMs = AUTO_DISMISS_MS }) {
   const text = String(message || '').trim()
   if (!text) return null
   const toast = {
     id: `top-toast-${++sequence}`,
-    variant: variant === 'error' ? 'error' : 'success',
+    variant: ['success', 'error', 'warning', 'info'].includes(variant) ? variant : 'success',
     message: text,
+    content,
     durationMs,
     closing: false,
   }

@@ -66,8 +66,8 @@ describe('enrollment workflows', () => {
     render(<StudentEnrollmentPanel onCoursesChanged={vi.fn().mockRejectedValue({ status: 0 })} />)
     await userEvent.type(screen.getByLabelText('Mã lớp học'), 'A1B2C3D4E5F6')
     await userEvent.click(screen.getByRole('button', { name: 'Tham gia lớp' }))
-    expect(await screen.findByText('Chưa tải lại được dữ liệu. Vui lòng làm mới.')).toHaveClass('warning-banner')
-    expect(screen.getByText('Bạn đã tham gia lớp học thành công.')).toHaveClass('success-banner')
+    expect((await screen.findByText('Chưa tải lại được dữ liệu. Vui lòng làm mới.')).closest('.top-toast')).toHaveClass('top-toast-warning')
+    expect(screen.getByText('Bạn đã tham gia lớp học thành công.').closest('.top-toast')).toHaveClass('top-toast-success')
     expect(service.joinClassroom).toHaveBeenCalledTimes(1)
   })
   it('lets the student retry loading history after a connection failure', async () => {

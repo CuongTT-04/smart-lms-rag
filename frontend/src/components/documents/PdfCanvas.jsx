@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize, ZoomIn, ZoomOut } from 'lucide-react'
 import { getDocument, GlobalWorkerOptions, TextLayer } from 'pdfjs-dist'
@@ -130,7 +131,7 @@ export default function PdfCanvas({ url, title, annotatable = false, documentId,
       <div className="pdf-reader-pagination"><button type="button" className="icon-button" title="Trang trước" aria-label="Trang trước" disabled={!pdf || pageNumber <= 1} onClick={() => setPageNumber((n) => n - 1)}><ChevronLeft size={20} /></button><span aria-label="Trang PDF hiện tại">{pageNumber} / {pdf?.numPages || '—'}</span><button type="button" className="icon-button" title="Trang sau" aria-label="Trang sau" disabled={!pdf || pageNumber >= pdf.numPages} onClick={() => setPageNumber((n) => n + 1)}><ChevronRight size={20} /></button></div>
     </div>
     <div ref={viewport} className={`pdf-reader-viewport tool-${tool} ${dragging ? 'is-dragging' : ''}`} onPointerDown={(event) => startPan(event, tool)} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan} onLostPointerCapture={endPan} tabIndex={0} aria-label={`PDF ${title}`}>
-      {error && <p role="alert" className="pdf-render-message">{error}</p>}
+      {error && <StatusNotice variant="error" role="alert" className="pdf-render-message">{error}</StatusNotice>}
       {!error && rendering && <p role="status" className="pdf-render-message">Đang hiển thị trang...</p>}
       <div className="pdf-page-stage"><div className="pdf-annotated-page"><canvas ref={canvas} role="img" aria-label={`Trang ${pageNumber} của ${title}`} style={{ visibility: rendering || error ? 'hidden' : 'visible' }} /><div ref={textLayer} className="pdf-selection-layer" aria-label="Văn bản PDF" style={{ visibility: rendering || error ? 'hidden' : 'visible', pointerEvents: tool === 'pointer' ? 'auto' : 'none' }} onContextMenu={(event) => { if (!allowCopy) event.preventDefault() }} onDragStart={(event) => { if (!allowCopy) event.preventDefault() }} />{!rendering && !error && overlay}</div></div>
     </div>

@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle2, Maximize, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
 import { answerVideoQuestion, getSessionVideo, saveVideoProgress } from '../../services/video.service'
@@ -234,8 +235,8 @@ export default function InteractiveVideoPlayer({ path, info, src, canManage, onC
     </div>
     <div className="video-controls"><button type="button" className="icon-button" aria-label={playing ? 'Tạm dừng video' : 'Phát video'} disabled={!!question} onClick={togglePlay}>{playing ? <Pause size={19} /> : <Play size={19} />}</button><button type="button" className="icon-button" aria-label="Tua lùi 5 giây" disabled={busy} onClick={() => { if (question) { setQuestion(null); gate.current = false } seek(clock.current.position - 5) }}><RotateCcw size={18} /></button><span className="video-time">{formatVideoTime(position)} / {formatVideoTime(info.duration)}</span><input type="range" aria-label="Tiến trình video" min={0} max={info.duration} step={0.1} value={position} onChange={(event) => { const target = Number(event.target.value); seek(target); if (target > seekLimit()) event.target.value = clock.current.position }} /><Volume2 size={17} aria-hidden="true" /><input className="video-volume" aria-label="Âm lượng video" type="range" min={0} max={1} step={0.05} value={volume} onChange={(event) => { const value = Number(event.target.value); setVolume(value); if (video.current) video.current.volume = value }} /><button type="button" className="icon-button" aria-label="Toàn màn hình video" onClick={async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await wrapper.current.requestFullscreen() } catch { setError('Trình duyệt chưa cho phép mở toàn màn hình.') } }}><Maximize size={18} /></button></div>
     {completed && !canManage && <div className="video-completed"><CheckCircle2 size={18} />Đã xem</div>}
-    {notice && !question && <p className="video-notice" data-variant={noticeVariant} role="status">{notice}</p>}
-    {error && !question && <p className="error-banner" role="alert">{error}</p>}
+    {notice && !question && <StatusNotice className="video-notice" data-variant={noticeVariant} role="status">{notice}</StatusNotice>}
+    {error && !question && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {question && <VideoCheckpointDialog question={question} choices={choices} setChoices={setChoices} text={text} setText={setText} busy={busy} notice={notice} noticeVariant={noticeVariant} error={error} onSubmit={submit} onReview={reviewKnowledge} />}
   </div>
     {!canManage && <VideoAnswersReview path={path} videoId={info.id} questions={info.questions} refreshToken={answerRevision} />}

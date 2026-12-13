@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useOverlayLayer } from '../utils/overlayManager'
@@ -168,7 +169,7 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
         <div className="session-sidebar-context"><span>{room.name}</span><small>{course.title}</small></div>
       </nav></div>
       <div ref={content} className="session-main-content">
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
         <div hidden={section !== 'materials'}><CourseDocuments courseId={course.id} classroomId={room.id} sessionId={session.id} canManage={canManage} workspace selectedDocumentId={active?.document_id} draftId={draftId} onDraftUploaded={uploaded} onDocumentsChanged={receiveDocuments} /></div>
         {section === 'videos' && <SessionVideos path={videosPath} rows={videos} selectedId={videoId} canManage={canManage} listError={videosError} onRefresh={refreshVideos} onSelect={setVideoId} uploading={uploadingVideo} onUploadingChange={setUploadingVideo} />}
         {section === 'assignments' && <SessionAssessments path={assessmentsPath} rows={assessments} selectedId={assessmentId} canManage={canManage} onSelect={setAssessmentId} onRefresh={refreshAssessments} listError={assessmentError} creating={creatingAssessment} onCreatingChange={setCreatingAssessment} onTestActive={setActiveTest} onAssistanceContext={receiveAssistanceContext} onRequestAssistance={(value) => { setExercise(value); setAssistantKind('hint'); setAssistant(true) }} />}

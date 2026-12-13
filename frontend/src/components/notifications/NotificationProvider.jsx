@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
@@ -27,7 +28,7 @@ export default function NotificationProvider({ user, children }) {
     if (!run || run.signal.aborted || active.current !== run || request !== inflight.current) return
     setInbox(data); setError('')
     const item = freshId && data.results.find((row) => row.id === freshId)
-    if (item) setToasts((rows) => rows.some((row) => row.id === item.id) ? rows : [...rows, { ...item, until: Date.now() + 5000 }].slice(-3))
+    if (item) setToasts((rows) => rows.some((row) => row.id === item.id) ? rows : [...rows, { ...item, until: Date.now() + 3220 }].slice(-3))
     return data
   }, [])
 
@@ -106,7 +107,7 @@ export default function NotificationProvider({ user, children }) {
     {children}
     {documentTarget && <VideoDialog className="notification-document-dialog" title="Học liệu khóa học" onClose={() => setDocumentTarget(null)}><Suspense fallback={<p>Đang tải học liệu...</p>}><CourseDocuments key={documentTarget.document_id} courseId={documentTarget.course_id} selectedDocumentId={documentTarget.document_id} workspace canManage={user.role === 'TEACHER'} /></Suspense></VideoDialog>}
     {detail && createPortal(<AdminNoticeDetail detail={detail} onClose={() => setDetail(null)} />, document.body)}
-    {createPortal(<div className="notification-toasts" aria-live="polite">{toasts.map((item) => <div key={item.id} className="notification-toast" role="status"><button onClick={() => open(item)}>{item.title}</button><button className="icon-button" aria-label="Đóng thông báo" onClick={() => setToasts((rows) => rows.filter((row) => row.id !== item.id))}><X size={17} /></button></div>)}</div>, document.body)}
+    {toasts.map(item => <StatusNotice key={item.id} variant="info"><button type="button" onClick={() => open(item)}>{item.title}</button></StatusNotice>)}
   </NotificationContext.Provider>
 }
 

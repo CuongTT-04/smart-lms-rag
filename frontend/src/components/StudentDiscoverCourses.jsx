@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, ChevronDown, Clock3, Compass,
@@ -273,8 +274,8 @@ export default function StudentDiscoverCourses({ onCoursesChanged, onOpenClass, 
         Tìm kiếm khóa học và lớp học công khai đang mở trên OHAYO. Bạn có thể tham gia trực tiếp lớp công khai hoặc gửi yêu cầu xét duyệt mà không cần mã lớp.
       </p>
 
-      {actionError && <div className="error-banner join-feedback" role="alert">{actionError}</div>}
-      {notice && <div className="success-banner join-feedback" role="status"><Check size={18} />{notice}</div>}
+      {actionError && <StatusNotice variant="error" className="error-banner join-feedback" role="alert">{actionError}</StatusNotice>}
+      {notice && <StatusNotice className="success-banner join-feedback" role="status"><Check size={18} />{notice}</StatusNotice>}
 
       <div className="join-tabs" role="tablist" aria-label="Bộ lọc khóa học công khai">
         <button
@@ -328,13 +329,13 @@ export default function StudentDiscoverCourses({ onCoursesChanged, onOpenClass, 
           <LoaderCircle className="spin" size={22} /> Đang tải danh sách khóa học công khai...
         </div>
       ) : catalog.error ? (
-        <div className="join-empty" role="alert">
+        <StatusNotice variant="error" className="join-empty" role="alert">
           <h2>Không tải được danh sách</h2>
           <p>{catalog.error}</p>
           <button type="button" className="outline-button" onClick={refreshAll}>
             <RefreshCw size={16} /> Thử tải lại
           </button>
-        </div>
+        </StatusNotice>
       ) : visibleRows.length === 0 ? (
         <div className="join-empty">
           <Search size={30} aria-hidden="true" />

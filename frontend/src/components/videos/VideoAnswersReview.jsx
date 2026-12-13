@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useEffect, useState } from 'react'
 import { ChevronDown, RefreshCw } from 'lucide-react'
 import { getMyVideoAnswers } from '../../services/video.service'
@@ -23,7 +24,7 @@ export default function VideoAnswersReview({ path, videoId, questions, refreshTo
   }
   return <section className="video-answers-review" aria-label="Câu hỏi đã trả lời">
     <header><h3>Câu hỏi đã trả lời</h3><button type="button" className="icon-button" aria-label="Làm mới câu hỏi đã trả lời" onClick={() => setRevision((value) => value + 1)}><RefreshCw size={17} /></button></header>
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {!answers.length && !error && <p className="video-help-copy">Các câu hỏi bạn đã trả lời sẽ xuất hiện tại đây.</p>}
     {[...groups].map(([key, attempts]) => {
       const snapshot = attempts[0].snapshot

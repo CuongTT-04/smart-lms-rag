@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useEffect, useId, useRef, useState } from 'react'
 import FilePicker from '../FilePicker'
 import { courseErrorMessage } from '../../services/course.service'
@@ -59,7 +60,7 @@ export default function VideoUploadDialog({ onSave, onClose }) {
     finally { lock.current = false; setSaving(false) }
   }
   return <VideoDialog title="Thêm video buổi học" pending={saving} onClose={onClose}><form className="video-form" onSubmit={submit}>
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     <label htmlFor={`${prefix}-title`}>Tên video</label><input id={`${prefix}-title`} maxLength={255} required value={title} disabled={saving} onChange={(event) => setTitle(event.target.value)} />
     <label htmlFor={`${prefix}-description`}>Mô tả <small>(Tùy chọn)</small></label><textarea id={`${prefix}-description`} maxLength={5000} rows={3} value={description} disabled={saving} onChange={(event) => setDescription(event.target.value)} />
     <FilePicker id={`${prefix}-file`} label="Tệp video" file={file} accept="video/mp4,video/webm" disabled={saving || reading} onChange={choose} />

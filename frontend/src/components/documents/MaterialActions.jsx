@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACCEPTED_MATERIAL_INPUT, isSupportedMaterialFile } from '../../utils/materialFiles'
 import { publishDocument, changeMaterialPolicy, removeDocument, replaceDocument, materialPdf } from '../../services/document.service'
@@ -60,7 +61,7 @@ export default function MaterialActions({ document,canManage=false,onUpdated,onR
     finally { if (url) setTimeout(()=>URL.revokeObjectURL(url),1000);if (live.current) setPending(false) }
   }
   const downloadLabel = document.file_type && document.file_type !== 'PDF' ? `Tải ${document.file_type}` : 'Tải PDF'
-  if (downloadOnly) return canDownload ? <div className="material-controls"><button type="button" className="outline-button" disabled={pending} onClick={download}>{downloadLabel}</button>{error && <p role="alert">{error}</p>}</div> : null
+  if (downloadOnly) return canDownload ? <div className="material-controls"><button type="button" className="outline-button" disabled={pending} onClick={download}>{downloadLabel}</button>{error && <StatusNotice variant="error" role="alert">{error}</StatusNotice>}</div> : null
   return <div className="material-controls">
     <p>{document.is_published ? 'Đã công bố' : 'Chưa công bố'} · {protectedMaterial ? 'Bảo vệ: bản xem có watermark, không cho tải bản sạch' : 'Công khai học liệu: người có quyền khóa học được xem/tải bản sạch'}</p>
     <div className="material-actions">
@@ -74,7 +75,7 @@ export default function MaterialActions({ document,canManage=false,onUpdated,onR
     </div>
     {canManage && <div className="material-replace"><FilePicker label={`Tài liệu thay thế cho ${document.title}`} file={file} accept={ACCEPTED_MATERIAL_INPUT} disabled={pending} onChange={(event)=>setFile(event.target.files[0] || null)} /><button type="button" className="outline-button" disabled={pending || !file} onClick={replace}>Thay bằng tệp này</button><p>Bản đang công bố được giữ đến khi bạn công bố phiên bản thay thế đã xử lý xong.</p></div>}
     {confirmRemove && <MaterialRemoveDialog title={document.title} pending={pending} error={error} onCancel={()=>{if (!locked.current) setConfirmRemove(false)}} onConfirm={()=>act(()=>removeDocument(document.document_id),true)} />}
-    {error && !confirmRemove && <p role="alert">{error}</p>}
+    {error && !confirmRemove && <StatusNotice variant="error" role="alert">{error}</StatusNotice>}
     {view && <PdfViewer key={`${document.policy_revision}:${document.published_version_id}`} document={document} showFeedback={!canManage} onClose={()=>setView(false)} onUnavailable={unavailable} />}
   </div>
 }

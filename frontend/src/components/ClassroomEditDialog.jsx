@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import CustomSelect from './CustomSelect'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -47,10 +48,10 @@ export default function ClassroomEditDialog({ courseId, room, onClose, onSaved, 
       <h2 id="classroom-edit-title">{confirmDelete ? 'Xóa lớp học?' : 'Chỉnh sửa lớp học'}</h2>
       {confirmDelete ? <>
         <p>Bạn muốn xóa lớp <strong>{room.name}</strong>? Các buổi học và học liệu trong lớp sẽ được gỡ, học viên không còn truy cập lớp và các yêu cầu tham gia đang chờ sẽ bị hủy.</p>
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
         <div className="modal-actions"><button type="button" className="outline-button" disabled={saving} onClick={() => { setConfirmDelete(false); setError('') }}>Hủy</button><button type="button" className="material-danger-button" disabled={saving} onClick={remove}>{saving ? 'Đang xóa…' : 'Xác nhận xóa'}</button></div>
       </> : <form onSubmit={save}>
-        {error && <div className="error-banner" role="alert">{error}</div>}
+        {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
         <label>Tên lớp<input required maxLength={255} value={draft.name} disabled={saving} onChange={(event) => change('name', event.target.value)} /></label>
         <label>Mức hiển thị<CustomSelect aria-label="Mức hiển thị" value={draft.visibility} disabled={saving} onChange={(event) => change('visibility', event.target.value)}><option value="PRIVATE">Riêng tư</option><option value="PUBLIC">Công khai</option></CustomSelect></label>
         <label className="classroom-edit-check"><input type="checkbox" checked={draft.require_approval} disabled={saving} onChange={(event) => change('require_approval', event.target.checked)} />Yêu cầu giáo viên xét duyệt</label>

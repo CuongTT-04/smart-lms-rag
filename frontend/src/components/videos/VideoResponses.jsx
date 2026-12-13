@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import CustomSelect from '../CustomSelect'
@@ -19,7 +20,7 @@ export default function VideoResponses({ path, videoId }) {
     return () => controller.abort()
   }, [path, videoId, revision])
   return <section className="video-responses" aria-label="Quản lý câu trả lời video"><div className="video-panel-heading"><h3>Câu trả lời của học viên</h3><button type="button" className="icon-button" aria-label="Làm mới câu trả lời" disabled={loading} onClick={() => { setLoading(true); setError(''); setRevision((value) => value + 1) }}><RefreshCw size={18} /></button></div>
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {loading && <p role="status">Đang tải câu trả lời...</p>}
     {data && <><div className="video-response-stats">{data.questions.map((question) => <article key={question.id}><span>{formatVideoTime(question.start_time)} · {question.kind === 'MCQ' ? 'Trắc nghiệm' : 'Tự luận'}</span><strong>{question.prompt}</strong><p>{question.answered_students}/{data.student_count} học viên đã trả lời · {question.attempt_count} lượt thử{question.kind === 'MCQ' ? ` · ${question.correct_students} học viên trả lời đúng` : ''}</p></article>)}</div>
       <CustomSelect aria-label="Lọc câu hỏi" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="ALL">Tất cả câu hỏi</option>{data.questions.map((question) => <option key={question.id} value={question.id}>{formatVideoTime(question.start_time)} · {question.prompt.slice(0, 60)}</option>)}</CustomSelect>

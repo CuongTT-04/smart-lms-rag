@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useState } from 'react'
 import CustomSelect from './CustomSelect'
 import { ArrowLeft, ArrowRight, GraduationCap, LoaderCircle, RefreshCw, Search } from 'lucide-react'
@@ -27,7 +28,7 @@ export default function StudentCourseClassrooms({ course, onUpdated, onUnavailab
   }
   return <section className="student-classrooms course-classroom-workspace" aria-labelledby="my-course-classes-title" aria-busy={pending}>
     <div className="section-heading"><div className="course-classes-heading"><h2 id="my-course-classes-title">Lớp học của tôi</h2><span className="join-count">{classrooms.length}</span></div><button className="icon-button" type="button" title="Làm mới lớp học" aria-label="Làm mới lớp học của tôi" disabled={pending} onClick={refresh}>{pending ? <LoaderCircle size={18} className="spin" /> : <RefreshCw size={18} />}</button></div>
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {classrooms.length > 5 && <div className="join-list-toolbar"><label className="join-search"><Search size={18} /><span className="sr-only">Tìm lớp trong khóa học</span><input type="search" placeholder="Tìm tên lớp..." value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} /></label><label className="join-status-filter"><span className="sr-only">Lọc lớp theo trạng thái</span><CustomSelect aria-label="Lọc lớp theo trạng thái" value={filter} onChange={(event) => { setFilter(event.target.value); setPage(1) }}><option value="">Tất cả trạng thái</option><option value="ACTIVE">Đang học</option><option value="COMPLETED">Đã hoàn thành</option></CustomSelect></label></div>}
     <div className="course-classroom-list">{visible.map((item) => <article className="join-record course-classroom-row is-clickable" key={item.id}>
       <span className="join-record-icon is-enrolled"><GraduationCap size={21} aria-hidden="true" /></span><div className="join-record-main"><h3>{item.classroom_name}</h3><p className="course-class-dates">Tham gia <time dateTime={item.enrolled_at}>{new Date(item.enrolled_at).toLocaleDateString('vi-VN')}</time>{item.completed_at && <span>Hoàn thành <time dateTime={item.completed_at}>{new Date(item.completed_at).toLocaleDateString('vi-VN')}</time></span>}</p></div>

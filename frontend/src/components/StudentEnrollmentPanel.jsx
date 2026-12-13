@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import CustomSelect from './CustomSelect'
 import {
@@ -98,9 +99,9 @@ export default function StudentEnrollmentPanel({ onCoursesChanged, onOpenClass }
       <div className="join-code-row"><label htmlFor="join-class-code">Mã lớp học</label><div className="join-code-actions"><input id="join-class-code" value={code} maxLength={64} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="A1B2C3D4E5F6" aria-invalid={!!codeError} aria-describedby={codeError ? 'join-code-error' : undefined} disabled={!!busy} onChange={(e) => { setCode(e.target.value.replace(/\s/g, '').toUpperCase()); setCodeError('') }} onBlur={() => { if (code && !validCode(code)) setCodeError('Mã lớp phải có 12 ký tự, chỉ gồm số 0–9 và chữ A–F.') }} /><button className="solid-button join-submit" disabled={!!busy || !validCode(code)}>{busy === 'join' ? <LoaderCircle className="spin" size={18} /> : <ArrowRight size={18} />} Tham gia lớp</button></div>{codeError && <p id="join-code-error" className="join-field-error" role="alert">{codeError}</p>}</div>
       <details className="join-message"><summary><MessageSquare size={16} /> Lời nhắn cho giáo viên (Tùy chọn) <ChevronDown size={16} /></summary><label className="sr-only" htmlFor="join-message">Lời nhắn cho giáo viên</label><textarea id="join-message" rows={3} maxLength={2000} disabled={!!busy} value={message} onChange={(e) => setMessage(e.target.value)} /><span className="join-character-count">{message.length}/2000</span></details>
     </form>
-    {error && <div className="error-banner join-feedback" role="alert">{error}</div>}
-    {warning && <div className="warning-banner" role="status">{warning}</div>}
-    {notice && <div className="success-banner join-feedback" role="status"><Check size={18} />{notice}</div>}
+    {error && <StatusNotice variant="error" className="error-banner join-feedback" role="alert">{error}</StatusNotice>}
+    {warning && <StatusNotice className="warning-banner" role="status">{warning}</StatusNotice>}
+    {notice && <StatusNotice className="success-banner join-feedback" role="status"><Check size={18} />{notice}</StatusNotice>}
     <div className="join-tabs" role="tablist" aria-label="Theo dõi tham gia lớp">{TABS.map(({ id, label, icon: Icon }, index) => <button key={id} ref={(node) => { tabRefs.current[index] = node }} id={`join-tab-${id}`} type="button" role="tab" aria-selected={tab === id} aria-controls="join-tab-panel" tabIndex={tab === id ? 0 : -1} onClick={() => selectTab(id)} onKeyDown={(event) => {
       const target = event.key === 'ArrowRight' ? (index + 1) % TABS.length : event.key === 'ArrowLeft' ? (index + TABS.length - 1) % TABS.length : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : null
       if (target === null) return

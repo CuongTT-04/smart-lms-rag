@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import '../../documents.css'
 import MaterialActions from './MaterialActions'
@@ -192,7 +193,7 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
       <span>PDF (hỗ trợ OCR), DOCX, PPTX, TXT · Tối đa 20 MiB và 100 trang/slide</span>
       <button className="solid-button" type="submit" disabled={pending || loading}>{pending ? 'Đang gửi yêu cầu…' : 'Tải tài liệu lên'}</button>
     </form>}
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {loading ? <p role="status">Đang tải học liệu…</p> : !canManage && documents.length === 0 && <p>Chưa có học liệu.</p>}
     {workspace && !canManage && !loading && currentDocument && <h2 className="session-student-material-title" title={currentDocument.title}>{currentDocument.title}</h2>}
     {workspace && !draftId && (!loading && (canManage || currentDocument)) && <div className="session-pdf-preview" aria-label="Bản xem trước tài liệu">{previewAvailable && !previewClosed ? <PdfViewer onReady={pdfReady} key={previewKey} document={currentDocument} preferCurrent={canManage} annotatable showFeedback={!canManage} hideHeader={!canManage} onRename={canManage ? rename : undefined} onClose={() => { setLoadedPreviewKey(null); setClosedPreviewKey(previewKey) }} onUnavailable={unavailablePreview} /> : <div className="session-pdf-empty"><FileText size={44} /><h3>{canManage ? 'Bản xem trước tài liệu' : 'Học liệu chưa sẵn sàng'}</h3><p>{!canManage ? 'Vui lòng tải lại hoặc liên hệ với giáo viên' : currentDocument ? 'Nhấn Xem PDF khi bản xem đã sẵn sàng.' : 'Tải PDF lên để xem tài liệu tại đây.'}</p>{!canManage && previewAvailable && previewClosed && <button type="button" className="outline-button" onClick={() => { setError(''); setClosedPreviewKey(null) }}>Tải lại PDF</button>}</div>}</div>}

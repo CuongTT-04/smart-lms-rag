@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import CustomSelect from './CustomSelect'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BarChart3, Download, LoaderCircle, RefreshCw, Search } from 'lucide-react'
@@ -139,7 +140,7 @@ export default function ClassroomResults({ courseId, roomId, canManage = true })
       </CustomSelect>
     </div>
 
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
 
     {!current && loading && <p className="class-loading" role="status"><LoaderCircle className="spin" size={18} />Đang tải kết quả lớp học…</p>}
 
