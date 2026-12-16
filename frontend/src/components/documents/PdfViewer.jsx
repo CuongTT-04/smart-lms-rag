@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useEffect, useState } from 'react'
 import PdfCanvas from './PdfCanvas'
 import { materialPdf, documentStatus } from '../../services/document.service'
@@ -71,8 +72,8 @@ export default function PdfViewer({ document, onClose, onRename, onUnavailable, 
       <label>Tên học liệu mới<input autoFocus value={name} maxLength={255} disabled={saving} onChange={(event) => setName(event.target.value)} /></label>
       <button type="submit" className="solid-button" disabled={saving || !name.trim()}>{saving ? 'Đang lưu…' : 'Lưu tên'}</button>
       <button type="button" className="outline-button" disabled={saving} onClick={() => setRenaming(false)}>Hủy</button>
-      {renameError && <p role="alert">{renameError}</p>}
+      {renameError && <StatusNotice variant="error" role="alert">{renameError}</StatusNotice>}
     </form>}
-    {error ? <p role="alert">{error}</p> : url ? <PdfCanvas onReady={onReady} initialPage={initialPage} allowCopy={document.material_policy === 'PUBLIC_DOWNLOAD'} key={`${url}:${initialPage}`} url={url} title={document.title} annotatable={annotatable} showFeedback={showFeedback} documentId={document.document_id} versionId={version} /> : <p role="status">Đang mở PDF…</p>}
+    {error ? <StatusNotice variant="error" role="alert">{error}</StatusNotice> : url ? <PdfCanvas onReady={onReady} initialPage={initialPage} allowCopy={document.material_policy === 'PUBLIC_DOWNLOAD'} key={`${url}:${initialPage}`} url={url} title={document.title} annotatable={annotatable} showFeedback={showFeedback} documentId={document.document_id} versionId={version} /> : <p role="status">Đang mở PDF…</p>}
   </section>
 }

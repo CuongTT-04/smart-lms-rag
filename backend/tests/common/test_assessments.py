@@ -56,6 +56,83 @@ class AssessmentTests(TestCase):
     def submit(self, revision=1, **changes):
         return self.learner.post(self.attempt + 'submit/', {'revision': revision, 'confirmed': True, **changes}, format='json')
 
+    def test_unlimited_practice_has_no_attempt_countdown_but_keeps_due_date(self):
+        self.create(duration_seconds=None)
+        data = self.start()
+        self.assertEqual(data['expires_at'], self.learner.get(self.detail).json()['due_at'])
+        self.assertEqual(self.save(answers={'q1': 'a'}).status_code, 200)
+        self.assertEqual(self.submit().status_code, 200)
+
+    def test_test_quiz_cannot_disable_timer_or_pause(self):
+        self.create(mode='TEST')
+        response = self.teacher.patch(self.detail, {'duration_seconds': None}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.start(fullscreen=True)
+        self.assertEqual(self.save(timer_action='pause', answers={'q1': 'a'}).status_code, 400)
+        self.assertEqual(self.learner.get(self.attempt).json()['revision'], 0)
+
+    def test_practice_pause_saves_answers_and_resume_preserves_remaining_time(self):
+        from unittest.mock import patch
+        from apps.courses.assessment_models import AssessmentAttempt
+        self.create()
+        started = self.start()
+        row = AssessmentAttempt.objects.get(pk=started['id'])
+        clock = row.timer_updated_at
+        with patch('django.utils.timezone.now', return_value=clock + timedelta(seconds=12)):
+            paused = self.save(timer_action='pause', answers={'q1': 'a'})
+        self.assertEqual(paused.status_code, 200, paused.content)
+        self.assertTrue(paused.json()['timer_paused'])
+        self.assertAlmostEqual(paused.json()['remaining_seconds'], 588, places=2)
+        with patch('django.utils.timezone.now', return_value=clock + timedelta(hours=2)):
+            resumed = self.start()
+        self.assertEqual(resumed['id'], started['id'])
+        self.assertEqual(resumed['answers'], {'q1': 'a'})
+        self.assertFalse(resumed['timer_paused'])
+        self.assertAlmostEqual(resumed['remaining_seconds'], 588, places=2)
+
+    def test_missing_browser_pause_stops_after_short_lease_and_heartbeat_does_not_restart_it(self):
+        from unittest.mock import patch
+        from apps.courses.assessment_models import AssessmentAttempt
+        self.create()
+        started = self.start()
+        clock = AssessmentAttempt.objects.get(pk=started['id']).timer_updated_at
+        with patch('django.utils.timezone.now', return_value=clock + timedelta(hours=2)):
+            response = self.learner.get(self.attempt)
+            self.assertEqual(response.json()['status'], 'DRAFT')
+            self.assertTrue(response.json()['timer_paused'])
+            self.assertAlmostEqual(response.json()['remaining_seconds'], 575, places=2)
+            heartbeat = self.save(timer_action='heartbeat')
+            self.assertTrue(heartbeat.json()['timer_paused'])
+            self.assertAlmostEqual(heartbeat.json()['remaining_seconds'], 575, places=2)
+
+    def test_practice_heartbeat_counts_active_time_and_zero_remaining_finalizes(self):
+        from unittest.mock import patch
+        from apps.courses.assessment_models import AssessmentAttempt
+        self.create(duration_seconds=60)
+        started = self.start()
+        clock = AssessmentAttempt.objects.get(pk=started['id']).timer_updated_at
+        for revision, seconds in enumerate([10, 20, 30, 40, 50]):
+            with patch('django.utils.timezone.now', return_value=clock + timedelta(seconds=seconds)):
+                response = self.save(revision=revision, timer_action='heartbeat', answers={'q1': 'a'})
+                self.assertEqual(response.status_code, 200, response.content)
+                self.assertAlmostEqual(response.json()['remaining_seconds'], 60 - seconds, places=2)
+        with patch('django.utils.timezone.now', return_value=clock + timedelta(seconds=61)):
+            response = self.learner.get(self.attempt)
+        self.assertEqual(response.json()['status'], 'SUBMITTED')
+        self.assertTrue(response.json()['auto_submitted'])
+        self.assertEqual(response.json()['answers'], {'q1': 'a'})
+
+    def test_paused_practice_still_expires_at_due_date(self):
+        from unittest.mock import patch
+        self.create()
+        self.start()
+        self.assertEqual(self.save(timer_action='pause').status_code, 200)
+        due = timezone.now() + timedelta(days=2)
+        with patch('django.utils.timezone.now', return_value=due):
+            response = self.learner.get(self.attempt)
+        self.assertEqual(response.json()['status'], 'SUBMITTED')
+        self.assertTrue(response.json()['auto_submitted'])
+
     def test_practice_repeat_keys_and_published_results(self):
         self.create()
         self.assertNotIn('correct_id', str(self.learner.get(self.detail).json()))

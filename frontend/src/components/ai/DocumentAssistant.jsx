@@ -11,7 +11,7 @@ import { pushTopToast } from '../../utils/topToast'
 import { useOverlayLayer } from '../../utils/overlayManager'
 
 function restoreTurns(rows) {
-  return rows.map(row => ({ id: row.id, position: row.position, question: row.question, createdAt: row.created_at,
+  return rows.map(row => ({ id: row.id, position: row.position, mode: row.mode || row.result?.mode || 'qa', question: row.question, createdAt: row.created_at,
     pending: row.status === 'PENDING', modelProfile: row.model_profile || row.result?.model_profile || 'tuned_rag', result: row.result, error: row.error ? chatErrorMessage({data: row.error}) : null, restored: true }))
 }
 
@@ -184,7 +184,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     initialized.current = true; currentConversation.current = null; pinned.current = true
     setConversation(null); setTurns([]); setQuestion(''); setBusy(false); setLoading(false)
     setLoadError(''); closeHistory(); setOlderBefore(null); setOlderLoading(false)
-    if (input.current) { input.current.style.height = '24px'; input.current.focus() }
+    if (input.current) { input.current.style.height = '42px'; input.current.focus() }
   }
 
   async function selectConversation(id) {
@@ -234,6 +234,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     sending.current = true
     const messageId = retryTurn?.clientMessageId || crypto.randomUUID()
     const requestProfile = retryTurn?.modelProfile || modelProfile
+    const requestMode = retryTurn?.mode || (selectedQuestion ? 'qa' : sourceMode)
     const modelOptions = requestProfile === 'base_rag' ? { model_profile: requestProfile } : {}
     olderRequest.current?.abort(); setOlderLoading(false)
     const controller = new AbortController(), epoch = ++generation.current
@@ -243,26 +244,19 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
     setTurns(previous => retryTurn ? previous.map(turn => turn.id === retryTurn.id ?
       { ...turn, pending: true, uncertain: false, error: null } : turn) :
       [...previous, { id: messageId, clientMessageId: messageId, position: Math.max(0, ...previous.map(turn => turn.position || 0))+1,
-        question: text, modelProfile: requestProfile, createdAt: new Date().toISOString(), pending: true, restored: false }])
-    if (input.current) input.current.style.height = '24px'
+        question: text, mode: requestMode, modelProfile: requestProfile, createdAt: new Date().toISOString(), pending: true, restored: false }])
+    if (input.current) input.current.style.height = '42px'
     try {
-      const requestMode = retryTurn?.mode || (selectedQuestion ? 'qa' : sourceMode)
-      if (requestMode === 'general') {
-        const data = await sendChat({ ...scope, ...modelOptions, question: text, mode: 'general' }, { signal: controller.signal })
-        if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
-          { ...turn, mode: 'general', pending: false, result: data } : turn))
-      } else {
-        let id = currentConversation.current
-        if (!id) {
-          const created = await createConversation(selector, { signal: controller.signal })
-          if (!valid()) return
-          id = created.id; currentConversation.current = id; setConversation(created)
-        }
-        const data = await sendChat({ ...scope, ...modelOptions, document_ids: [documentId], conversation_id: id,
-          client_message_id: messageId, question: text, mode: 'qa' }, { signal: controller.signal })
-        if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
-          { ...turn, mode: 'qa', id: data.turn_id || turn.id, pending: data.status === 'PENDING', result: data.status === 'PENDING' ? null : data } : turn))
+      let id = currentConversation.current
+      if (!id) {
+        const created = await createConversation(selector, { signal: controller.signal })
+        if (!valid()) return
+        id = created.id; currentConversation.current = id; setConversation(created)
       }
+      const data = await sendChat({ ...scope, ...modelOptions, document_ids: [documentId], conversation_id: id,
+        client_message_id: messageId, question: text, mode: requestMode }, { signal: controller.signal })
+      if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
+        { ...turn, mode: requestMode, id: data.turn_id || turn.id, pending: data.status === 'PENDING', result: data.status === 'PENDING' ? null : data } : turn))
     } catch (error) {
       const uncertain = !error.status || (error.status >= 500 && !error.data?.code)
       if (valid()) setTurns(previous => previous.map(turn => turn.clientMessageId === messageId ?
@@ -302,7 +296,7 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
   }
 
   function resizeInput() {
-    if (input.current) { input.current.style.height = 'auto'; input.current.style.height = `${Math.min(120, Math.max(24, input.current.scrollHeight - 8))}px` }
+    if (input.current) { input.current.style.height = 'auto'; input.current.style.height = `${Math.min(120, Math.max(42, input.current.scrollHeight))}px` }
   }
 
   const historyPopover = (historyOpen || historyClosing) && <section id={historyId} role="dialog" aria-modal="false" aria-label="Lịch sử chat"
@@ -420,13 +414,15 @@ export default function DocumentAssistant({ scope, documentId, visible = true, o
       </section>)}</div>
       {!loading && !loadError && !turns.length && <p className="ai-chat-empty">Bắt đầu cuộc trò chuyện về học liệu này.</p>}
     </div>
-    {selectors}
     <form className="ai-chat-compose" onSubmit={submit}>
       <textarea ref={input} aria-label="Câu hỏi cho ayo" rows={1} maxLength={8000} placeholder={sourceMode === 'general' ? 'Hỏi ngoài phạm vi học liệu…' : 'Hỏi ayo…'} disabled={blocked} value={question}
         onChange={event => { setQuestion(event.target.value); resizeInput() }} onKeyDown={event => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(event) }
         }} />
-      <button className="ai-chat-send" type="submit" aria-label="Gửi câu hỏi" title="Gửi câu hỏi" disabled={blocked || !question.trim()}><ArrowUp size={19} /></button>
+      <div className="ai-chat-compose-toolbar">
+        {selectors}
+        <button className="ai-chat-send" type="submit" aria-label="Gửi câu hỏi" title="Gửi câu hỏi" disabled={blocked || !question.trim()}><ArrowUp size={19} /></button>
+      </div>
     </form>
     </>}
     <p className="ai-chat-disclaimer">Ayo có thể sai - Hãy đối chiếu với học liệu</p>

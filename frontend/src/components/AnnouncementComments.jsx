@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, CornerDownRight, LoaderCircle, MessageSquare, MoreVertical, RefreshCw, Reply, Send, Trash2, Volume2, VolumeX, X } from 'lucide-react'
 import { courseErrorMessage, listAnnouncementComments, createAnnouncementComment, deleteAnnouncementComment, voteAnnouncementComment, setClassroomCommentMute } from '../services/course.service'
@@ -280,7 +281,7 @@ export default function AnnouncementComments({ courseId, roomId, announcementId,
         {isOpen && data && <button type="button" className="comment-text-button" aria-label="Làm mới bình luận" disabled={busy} onClick={() => { setError(''); setRefreshing(true); setRevision((value) => value + 1) }}><RefreshCw size={14} className={refreshing ? 'spin' : ''} aria-hidden="true" /><span>Làm mới</span></button>}
       </div>
     </div>
-    {error && !remove && <div className="error-banner comment-error-banner" role="alert">{error}<button type="button" className="comment-text-button" onClick={() => { setError(''); setRevision((value) => value + 1) }}>Thử lại</button></div>}
+    {error && !remove && <StatusNotice variant="error" className="error-banner comment-error-banner" role="alert">{error}<button type="button" className="comment-text-button" onClick={() => { setError(''); setRevision((value) => value + 1) }}>Thử lại</button></StatusNotice>}
     {isOpen && <div id={panelId} className="comment-drawer">
       {!data ? !error && <p className="comment-loading" role="status"><LoaderCircle size={15} className="spin" aria-hidden="true" />Đang tải bình luận...</p> : <>
         {data.can_manage && data.muted_students.length > 0 && <details className="comment-muted-list"><summary>Học viên đang mute ({data.muted_students.length})</summary>

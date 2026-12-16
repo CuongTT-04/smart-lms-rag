@@ -1,8 +1,25 @@
-"""Complete literal quote context without rewriting a model's generated claims."""
+"""Literal excerpts for explicit source requests."""
 import re
 
 from .rag.base import EvidenceContext
 from .rag.conversation import build_evidence_units
+
+
+def literal_list_answer(question, citations):
+    """Only an explicit list-only request with every label supplied by the reader."""
+    if len(citations) != 1 or not re.search(r'\bchỉ (?:liệt kê|kể tên|nêu tên)\b', question, re.I):
+        return None
+    text = citations[0]['excerpt'].strip()
+    if len(text) > 240 or '\n' in text:
+        return None
+    labels = re.split(r'\s+[-–—|•]\s+|[,;]\s*', text)
+    if not 2 <= len(labels) <= 12:
+        return None
+    for label in labels:
+        if (not re.fullmatch(r'\w+(?:[ -]\w+){0,4}', label)
+                or not re.search(r'\b' + re.escape(label) + r'\b', question, re.I)):
+            return None
+    return ', '.join(labels) + ' [1]'
 
 
 def complete_quote_context(answer, citations):

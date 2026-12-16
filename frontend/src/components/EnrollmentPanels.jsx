@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useCallback, useEffect, useState } from 'react'
 import CustomSelect from './CustomSelect'
 import { Check, Copy, LoaderCircle, Pencil, Plus, RefreshCw, UsersRound, X } from 'lucide-react'
@@ -14,7 +15,7 @@ const REQUEST_STATUS = { PENDING: 'Chờ duyệt', APPROVED: 'Đã chấp nhận
 const date = (value) => new Date(value).toLocaleString('vi-VN')
 
 function Feedback({ error, notice, warning }) {
-  return <>{warning && <div className="warning-banner" role="status">{warning}</div>}{error && <div className="error-banner" role="alert">{error}</div>}{notice && <div className="success-banner" role="status"><Check size={18} />{notice}</div>}</>
+  return <>{warning && <StatusNotice className="warning-banner" role="status">{warning}</StatusNotice>}{error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}{notice && <StatusNotice className="success-banner" role="status"><Check size={18} />{notice}</StatusNotice>}</>
 }
 
 export function TeacherEnrollmentPanel({ course, onMembersChanged, onOpenClassroom, requestsOnly = false }) {

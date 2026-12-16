@@ -1,3 +1,4 @@
+import StatusNotice from '../../components/StatusNotice'
 import { useContext, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertCircle, ChevronLeft, ChevronRight, Eye, EyeOff, LoaderCircle, RefreshCw, X } from 'lucide-react'
@@ -53,7 +54,7 @@ export function Field({ label, error: serverError, ...props }) {
 export function Status({ children, tone = '' }) { return <span className={`adm-status ${tone}`}>{children}</span> }
 export function Feedback({ resource, empty = false, children }) {
   if (resource.loading) return <div className="adm-state" role="status"><LoaderCircle className="spin" size={22} /> Đang tải dữ liệu…</div>
-  if (resource.error) return <div className="adm-state" role="alert"><AlertCircle size={25} /><p>{adminError(resource.error)}</p><button className="secondary-button" onClick={resource.refresh}><RefreshCw size={16} /> Thử lại</button></div>
+  if (resource.error) return <StatusNotice variant="error" className="adm-state" role="alert"><AlertCircle size={25} /><p>{adminError(resource.error)}</p><button className="secondary-button" onClick={resource.refresh}><RefreshCw size={16} /> Thử lại</button></StatusNotice>
   if (empty) return <div className="adm-state"><p>Chưa có kết quả phù hợp.</p><small>Thử thay đổi hoặc xóa bộ lọc.</small></div>
   return children
 }

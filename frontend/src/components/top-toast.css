@@ -48,6 +48,12 @@
   box-shadow: 0 14px 34px rgb(153 33 29 / 28%);
 }
 
+.top-toast-warning { background: #856015; border: 1px solid #6c4b0c; box-shadow: 0 14px 34px rgb(108 75 12 / 22%); }
+.top-toast-info { background: #315e53; border: 1px solid #234b41; box-shadow: 0 14px 34px rgb(35 75 65 / 22%); }
+.top-toast-message button, .top-toast-message a { color: inherit; font: inherit; }
+.top-toast-message button { border: 1px solid rgb(255 255 255 / 45%); background: transparent; border-radius: 6px; padding: 3px 8px; margin-left: 8px; cursor: pointer; }
+.top-toast-message button:focus-visible, .top-toast-message a:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+
 .top-toast-icon {
   display: inline-flex;
   align-items: center;

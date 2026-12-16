@@ -13,7 +13,7 @@ class ChatServiceTests(ScopeFixture):
     def setUp(self):
         super().setUp()
         self.data={'question': 'Câu hỏi?', 'mode':'qa', 'course_id':str(self.course.pk), 'session_id':str(self.session.pk)}
-        self.output={'status':'ANSWERED', 'answer':'Nội dung [1].', 'references':[{'label':1, 'source_id':'S1'}], 'usage':None}
+        self.output={'status':'ANSWERED', 'answer':'Nguồn thật [1].', 'references':[{'label':1, 'source_id':'S1'}], 'usage':None}
         self.runtime=SimpleNamespace(index=None, embedding=None, catalog={}, config={'timeout_seconds':60}, generate=Mock(return_value=self.output))
         self.hit={'chunk_id':'chunk-1', 'text':'Nguồn thật', 'source':{'document_id':str(self.doc.pk),
             'version_id':str(self.version.pk), 'document_title':'PDF', 'page_number':1, 'section_title':None}}
@@ -49,8 +49,48 @@ class ChatServiceTests(ScopeFixture):
         self.assertLessEqual(len(query), 8000)
         self.assertNotIn('PRIVATE_TEACHER_HINT', query)
 
+    def test_hint_ordinal_focuses_retrieval_and_model_without_changing_policy_exercise(self):
+        description = '1. Chủ đề đầu tiên.\n2. So sánh hai quy trình xử lý.\n3. Phân tích ứng dụng thực tiễn.'
+        assessment = Assessment.objects.create(session=self.session, kind='TEXT', mode='PRACTICE',
+            title='Bài nhiều yêu cầu', description=description, hint='PRIVATE_TEACHER_HINT',
+            due_at=timezone.now()+timedelta(days=1), is_published=True)
+        self.data.update(mode='hint', question='Yêu cầu thứ 2 tôi xem trang nào?', assessment_id=str(assessment.pk))
+        self.call()
+        query = self.retrieval.call_args.args[1]
+        self.assertIn('So sánh hai quy trình xử lý.', query)
+        self.assertNotIn('Chủ đề đầu tiên', query)
+        self.assertNotIn('ứng dụng thực tiễn', query)
+        selected = self.runtime.generate.call_args.kwargs['exercise']
+        self.assertEqual(selected['description'], 'So sánh hai quy trình xử lý.')
+        assessment.refresh_from_db()
+        self.assertEqual(assessment.description, description)
+
+    def test_task_selector_resolves_words_and_does_not_guess_missing_task(self):
+        from apps.ai.hints import select_exercise_requirement
+        exercise = dict(kind='TEXT', description='1) Phân tích khái niệm.\n2) Đối chiếu đặc điểm.\n3) Nêu vai trò.\n\nViết ngắn gọn.')
+        for question in ('Đọc yêu cầu thứ hai của đề ở đâu?', 'Tìm tài liệu cho ý số 2.', 'Câu 2 cần đọc mục nào?'):
+            self.assertEqual(select_exercise_requirement(exercise, question), dict(number=2, text='Đối chiếu đặc điểm.'))
+        self.assertEqual(select_exercise_requirement(exercise, 'Yêu cầu thứ ba là gì?')['text'], 'Nêu vai trò.')
+        self.assertIsNone(select_exercise_requirement(exercise, 'Tôi nên đọc tài liệu ở đâu?'))
+        self.assertIsNone(select_exercise_requirement(exercise, 'Tôi cần làm cả ba yêu cầu.'))
+        with self.assertRaises(DocumentError):
+            select_exercise_requirement(exercise, 'Yêu cầu thứ 4 đọc ở đâu?')
+        with self.assertRaises(DocumentError):
+            select_exercise_requirement(dict(kind='TEXT', description='Đề không đánh số.'), 'Yêu cầu thứ hai là gì?')
+
+    def test_concrete_hint_question_does_not_inherit_unrelated_exercise_topic(self):
+        assessment=Assessment.objects.create(session=self.session,kind='TEXT',mode='PRACTICE',
+            title='So sánh phương pháp',description='Nội dung một chủ đề khác.',
+            due_at=timezone.now()+timedelta(days=1),is_published=True)
+        self.data.update(mode='hint',question='Chủ nghĩa duy vật được trình bày ở đâu?',assessment_id=str(assessment.pk))
+        answer_chat(user=self.student,data=self.data,runtime=self.runtime,request_id=str(uuid4()),
+            tutoring=dict(action='practice',step=0,history=[]))
+        self.assertEqual(self.retrieval.call_args.args[1],self.data['question'])
+        self.assertNotIn(assessment.description,self.retrieval.call_args.args[1])
+
     def test_followups_are_optional_and_do_not_add_a_generation_call(self):
         self.hit['text'] = 'b) Đối tượng của triết học\nNguồn hiện tại.'
+        self.runtime.generate.return_value = {**self.output, 'answer': 'Đối tượng của triết học [1].'}
         result = self.call()
         self.assertTrue(2 <= len(result['suggested_questions']) <= 3)
         self.assertIn('Đối tượng của triết học', result['suggested_questions'][0])
@@ -74,7 +114,7 @@ class ChatServiceTests(ScopeFixture):
         with patch('apps.ai.followups.build_questions', side_effect=ValueError('private text')):
             with self.assertLogs('apps.ai.followups', level='WARNING'):
                 result = self.call()
-        self.assertEqual(result['answer'], 'Nội dung [1].')
+        self.assertEqual(result['answer'], 'Nguồn thật [1].')
         self.assertEqual(result['citations'][0]['excerpt'], 'Nguồn thật')
         self.assertEqual(result['suggested_questions'], [])
 
@@ -118,11 +158,14 @@ class ChatServiceTests(ScopeFixture):
         query = self.retrieval.call_args.args[1]
         self.assertLessEqual(len(query), 8000)
         self.assertEqual(query, self.data['question'])
-        self.assertEqual(self.runtime.generate.call_args.kwargs['history'], history)
+        # The long question is unrelated to this source and must not reach a model.
+        self.runtime.generate.assert_not_called()
 
     def test_independent_question_keeps_history_for_generation_but_not_retrieval(self):
+        self.retrieval.return_value = [{**self.hit, 'text':'CPU gồm các thành phần ALU và bộ điều khiển.'}]
         history=[dict(question='Chu kỳ xử lý lệnh CPU?',answer='Previous answer')]
-        self.runtime.generate.return_value={**self.output,'_memory':dict(protocol='chat_history_v1')}
+        self.runtime.generate.return_value={**self.output,'answer':'ALU là thành phần của CPU [1].',
+                                            '_memory':dict(protocol='chat_history_v1')}
         for question in ['ALU là gì?','CPU gồm những thành phần nào?']:
             self.data['question']=question
             answer_chat(user=self.student,data=self.data,runtime=self.runtime,request_id=str(uuid4()),history=history)
@@ -177,9 +220,9 @@ class ChatServiceTests(ScopeFixture):
         self.assertEqual(event.code, 'GENERATION_INCOMPLETE_ANSWER')
         self.assertIsNotNone(event.recovered_at)
         self.data['question'] = 'Quy trình thanh toán diễn ra như thế nào?'
-        with self.assertRaises(DocumentError) as caught:
-            self.call()
-        self.assertEqual(caught.exception.code, 'GENERATION_INCOMPLETE_ANSWER')
+        unrelated = self.call()
+        self.assertEqual(unrelated['status'], 'INSUFFICIENT_EVIDENCE')
+        self.assertEqual(unrelated['citations'], [])
 
     def test_model_limit_and_busy_errors_are_not_flattened_to_unavailable(self):
         for code,status in [('OUTPUT_LIMIT_REACHED',503),('GENERATION_TIMEOUT',503),('GENERATION_BUSY',429),('GENERATION_CONFIG_MISMATCH',503),('GENERATION_MISSING_CITATION',503)]:
@@ -239,6 +282,7 @@ class ChatServiceTests(ScopeFixture):
         p3 = {**self.hit, 'chunk_id': 'chunk-p3', 'text': 'Nội dung trang 3 về thanh ghi.',
               'source': {**self.hit['source'], 'page_number': 3}}
         self.retrieval.return_value = [p2, p1, p3]
+        self.runtime.generate.return_value = {**self.output, 'answer': 'Nội dung trang 1 về CPU [1].'}
         result = self.call()
         sent = self.runtime.generate.call_args.kwargs['contexts']
         self.assertEqual([c['page_number'] for c in sent], [1, 2, 3])
@@ -247,9 +291,20 @@ class ChatServiceTests(ScopeFixture):
         self.assertEqual(result['citations'][0]['excerpt'], p1['text'])
 
         # Oversized context sets keep retrieval rank order so token budgeting does not drop top hits.
-        large_p2 = {**p2, 'text': 'A' * 1600}
+        large_p2 = {**p2, 'text': p2['text'] + ' ' + 'A' * 1600}
         large_p1 = {**p1, 'text': 'B' * 1600}
         self.retrieval.return_value = [large_p2, large_p1]
+        self.runtime.generate.return_value = {**self.output, 'answer': 'Nội dung trang 2 về ALU [1].'}
         self.call()
         sent_large = self.runtime.generate.call_args.kwargs['contexts']
         self.assertEqual([c['page_number'] for c in sent_large], [2, 1])
+
+    def test_unrelated_question_skips_generation_and_does_not_spend_quota(self):
+        from apps.ai.models import GenerationEvent
+        self.data['question'] = 'Messi là ai?'
+        before = GenerationEvent.objects.filter(user=self.student).count()
+        result = self.call()
+        self.assertEqual(result['status'],'INSUFFICIENT_EVIDENCE')
+        self.assertEqual(result['citations'],[])
+        self.runtime.generate.assert_not_called()
+        self.assertEqual(GenerationEvent.objects.filter(user=self.student).count(),before)

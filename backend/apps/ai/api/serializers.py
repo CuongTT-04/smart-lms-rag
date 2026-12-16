@@ -35,8 +35,8 @@ class ChatRequest(serializers.Serializer):
             raise serializers.ValidationError('Cần lượt gợi ý trước để tiếp tục.')
         if bool(data.get('conversation_id')) != bool(data.get('client_message_id')):
             raise serializers.ValidationError('Phiên chat cần mã lượt hỏi để tránh gửi trùng.')
-        if data.get('conversation_id') and data['mode'] != 'qa':
-            raise serializers.ValidationError('Phiên tài liệu chỉ hỗ trợ hỏi đáp học liệu.')
+        if data.get('conversation_id') and data['mode'] not in ('qa', 'general'):
+            raise serializers.ValidationError('Phiên tài liệu chỉ hỗ trợ hỏi đáp và kiến thức tổng quát.')
         if data['mode'] == 'hint' and not data.get('assessment_id'):
             raise serializers.ValidationError('Vui lòng chọn bài ôn tập cần gợi ý.')
         if data['mode'] != 'hint' and any(data.get(key) for key in ('assessment_id', 'question_id')):
@@ -45,7 +45,7 @@ class ChatRequest(serializers.Serializer):
             raise serializers.ValidationError('Câu hỏi phải thuộc một bài tập.')
         if data.get('document_ids') is not None:
             data['document_ids'] = sorted({str(value) for value in data['document_ids']})
-        if data['mode'] == 'general' and data.get('document_ids'):
+        if data['mode'] == 'general' and data.get('document_ids') and not data.get('conversation_id'):
             raise serializers.ValidationError('Chế độ kiến thức tổng quát không gắn với học liệu khóa học.')
         if data['mode'] == 'summary':
             if len(data.get('document_ids') or []) != 1:
@@ -148,6 +148,7 @@ class ConversationMetadata(serializers.Serializer):
 
 
 class ConversationTurnResponse(serializers.Serializer):
+    mode = serializers.ChoiceField(choices=['qa', 'general'])
     id = serializers.UUIDField()
     position = serializers.IntegerField(min_value=1)
     question = serializers.CharField()

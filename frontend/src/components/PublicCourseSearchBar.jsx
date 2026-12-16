@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, LoaderCircle, Search, UserRound, X } from 'lucide-react'
 import { describePublicCourseAccess, publicCatalogUrl, publicCourseUrl, searchPublicCourses } from '../services/publicCourse.service'
@@ -202,9 +203,9 @@ export default function PublicCourseSearchBar({
               <span>Đang tìm gợi ý khóa học…</span>
             </div>
           ) : suggest.error ? (
-            <div className="pc-suggest-status pc-suggest-error" role="alert">
+            <StatusNotice variant="error" className="pc-suggest-status pc-suggest-error" role="alert">
               <span>{suggest.error}</span>
-            </div>
+            </StatusNotice>
           ) : suggest.rows.length === 0 ? (
             <div className="pc-suggest-empty">
               <p>Chưa thấy khóa học khớp “{trimmed}”.</p>

@@ -6,6 +6,14 @@ import SessionAssistant from './SessionAssistant'
 import ChatAnswer from './ChatAnswer'
 import { sendChat, sendChatFeedback } from '../../services/ai.service'
 
+vi.mock('../../services/ai-models.service', () => ({ getAIModels: vi.fn().mockResolvedValue({ models: [
+  { profile: 'tuned_rag', name: 'Ayo-Noob-1.0', available: true },
+  { profile: 'base_rag', name: 'Qwen2.5 7B NF4', available: true },
+] }) }))
+vi.mock('../../services/ai-models.service', () => ({ getAIModels: vi.fn().mockResolvedValue({ models: [
+  { profile: 'tuned_rag', name: 'Ayo-Noob-1.0', available: true },
+  { profile: 'base_rag', name: 'Qwen2.5 7B NF4', available: true },
+] }) }))
 vi.mock('../../services/ai.service', () => ({ sendChat: vi.fn(), sendChatFeedback: vi.fn(), chatErrorMessage: () => 'Không thể sử dụng AI.' }))
 const scope={course_id:'c1',classroom_id:'r1',session_id:'s1'}
 const citation={label:1,document_id:'d1',version_id:'v1',chunk_id:'ch1',document_title:'Tài liệu',page_number:3,excerpt:'Đoạn trích nguyên văn từ PDF.'}
@@ -144,10 +152,15 @@ it('shows service errors and allows retry', async () => {
   expect(screen.getByRole('textbox',{name:'Câu hỏi cho ayo'})).toBeEnabled()
 })
 
-it('starts in hint mode when opened from a practice question', async () => {
+it('opens practice hints without sending and submits only the learner question', async () => {
   render(<StrictMode><SessionAssistant scope={scope} exercise={{assessment_id:'a1',question_id:'q1',assessment_title:'CPU',question_number:2,question_prompt:'ALU là gì?'}} /></StrictMode>)
+  await act(async () => {})
+  expect(sendChat).not.toHaveBeenCalled()
+  expect(screen.queryByText('Gợi ý cách tiếp cận bài này, không đưa lời giải hoàn chỉnh.')).not.toBeInTheDocument()
+  await userEvent.type(screen.getByRole('textbox',{name:'Câu hỏi cho ayo'}),'Em cần đọc yêu cầu thứ hai ở đâu?')
+  await userEvent.click(screen.getByRole('button',{name:'Gửi câu hỏi'}))
   await waitFor(() => expect(sendChat).toHaveBeenCalledTimes(1))
-  expect(sendChat.mock.calls[0][0]).toEqual({...scope,mode:'hint',hint_action:'initial',assessment_id:'a1',question_id:'q1',question:expect.any(String)})
+  expect(sendChat.mock.calls[0][0]).toEqual({...scope,mode:'hint',hint_action:'initial',assessment_id:'a1',question_id:'q1',question:'Em cần đọc yêu cầu thứ hai ở đâu?'})
   expect(screen.queryByRole('combobox',{name:'Cách hỗ trợ'})).not.toBeInTheDocument()
   expect(screen.getByRole('textbox',{name:'Câu hỏi cho ayo'})).toHaveAttribute('placeholder','Bạn đang vướng ở bước nào?')
   await screen.findByRole('button',{name:'Gợi ý bước tiếp theo'})
@@ -159,6 +172,7 @@ it('starts in hint mode when opened from a practice question', async () => {
 it('offers a draft at the last step and keeps explanation at the server-owned step', async () => {
   sendChat.mockResolvedValue({...response,hint:{step:2,can_advance:false}})
   render(<SessionAssistant scope={scope} exercise={{assessment_id:'a1'}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Gợi ý cách bắt đầu'}))
   await userEvent.click(await screen.findByRole('button',{name:'Thử trả lời'}))
   expect(screen.getByRole('textbox',{name:'Câu hỏi cho ayo'})).toHaveFocus()
   expect(screen.queryByRole('button',{name:'Gợi ý bước tiếp theo'})).not.toBeInTheDocument()
@@ -167,21 +181,29 @@ it('offers a draft at the last step and keeps explanation at the server-owned st
   expect(sendChat.mock.calls[1][0]).toMatchObject({hint_action:'explain_task',previous_hint_id:'answer-1'})
 })
 
-it('waits until visible and keeps the hint when reopened or the material selection changes', async () => {
+it('opening reopening and changing exercises never send an unsolicited hint', async () => {
   const exercise={assessment_id:'a1',question_id:'q1'}
   const view=render(<SessionAssistant scope={scope} exercise={exercise} documentId="d1" visible={false} />)
   expect(sendChat).not.toHaveBeenCalled()
   view.rerender(<SessionAssistant scope={scope} exercise={exercise} documentId="d1" visible />)
+  await act(async () => {})
+  expect(sendChat).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button',{name:'Gợi ý cách bắt đầu'}))
   await screen.findByRole('button',{name:'Trích dẫn [1]'})
   view.rerender(<SessionAssistant scope={scope} exercise={exercise} documentId="d1" visible={false} />)
   view.rerender(<SessionAssistant scope={scope} exercise={{...exercise}} documentId="d2" visible />)
   expect(screen.getByRole('button',{name:'Trích dẫn [1]'})).toBeVisible()
+  expect(sendChat).toHaveBeenCalledTimes(1)
+  view.rerender(<SessionAssistant scope={scope} exercise={{assessment_id:'another'}} visible />)
+  await act(async () => {})
   expect(sendChat).toHaveBeenCalledTimes(1)
 })
 
 it('shows an initial hint failure and retries only after an explicit click', async () => {
   sendChat.mockRejectedValueOnce(new Error('offline'))
   render(<SessionAssistant scope={scope} exercise={{assessment_id:'a1'}} />)
+  expect(sendChat).not.toHaveBeenCalled()
+  await userEvent.click(screen.getByRole('button',{name:'Gợi ý cách bắt đầu'}))
   expect(await screen.findByRole('alert')).toHaveTextContent('Không thể sử dụng AI.')
   expect(sendChat).toHaveBeenCalledTimes(1)
   await userEvent.click(screen.getByRole('button',{name:'Thử lại gợi ý'}))
@@ -191,6 +213,7 @@ it('shows an initial hint failure and retries only after an explicit click', asy
 
 it('retries a failed next step with the original action and previous hint', async () => {
   render(<SessionAssistant scope={scope} exercise={{assessment_id:'a1'}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Gợi ý cách bắt đầu'}))
   const next=await screen.findByRole('button',{name:'Gợi ý bước tiếp theo'})
   sendChat.mockRejectedValueOnce(new Error('offline'))
   await userEvent.click(next)
@@ -212,8 +235,8 @@ it('supports opt-in general knowledge mode in standalone QA and hides the switch
   const source = screen.getByRole('combobox', { name: 'Chế độ' })
   const model = screen.getByRole('combobox', { name: 'Mô hình AI' })
   await userEvent.click(model)
-  await userEvent.click(screen.getByRole('option', { name: 'Base RAG', exact: true }))
-  expect(model).toHaveTextContent('Base RAG')
+  await userEvent.click(screen.getByRole('option', { name: 'Qwen2.5 7B NF4', exact: true }))
+  expect(model).toHaveTextContent('Qwen2.5 7B NF4')
   expect(sendChat).not.toHaveBeenCalled()
   await userEvent.click(source)
   await userEvent.click(screen.getByRole('option', { name: 'Kiến thức tổng quát', exact: true }))

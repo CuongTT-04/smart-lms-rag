@@ -1,3 +1,4 @@
+import StatusNotice from '../components/StatusNotice'
 import { useState } from 'react'
 import { AlertCircle, Check, LoaderCircle, LogOut, Sun } from 'lucide-react'
 import { authErrorMessage } from '../services/auth.service'
@@ -22,7 +23,7 @@ export default function DashboardPage({ user, onLogout, onUserUpdated, onSession
         <h1 id="account-title">Xin chào, {user.full_name || user.username}!</h1>
         <p className="account-intro">Chào mừng bạn đến với OHAYO.</p>
         <ProfileEditor user={user} onUserUpdated={onUserUpdated} onSessionExpired={onSessionExpired} />
-        {error && <div className="error-banner" role="alert"><AlertCircle size={19} aria-hidden="true" />{error}</div>}
+        {error && <StatusNotice variant="error" className="error-banner" role="alert"><AlertCircle size={19} aria-hidden="true" />{error}</StatusNotice>}
       </section>
       <footer className="account-footer">© {new Date().getFullYear()} OHAYO</footer>
     </main>

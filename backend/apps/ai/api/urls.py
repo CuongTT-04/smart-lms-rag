@@ -1,10 +1,12 @@
 from django.urls import path
-from .views import ChatView, ChatFeedbackView, ConversationListView, ConversationDetailView, SummaryTaskView, AIOperationsView
+from .views import AIUsageView, AIModelsView, ChatView, ChatFeedbackView, ConversationListView, ConversationDetailView, SummaryTaskView, AIOperationsView
 
 
 app_name = "ai"
 
 urlpatterns = [
+    path('usage/', AIUsageView.as_view(), name='usage'),
+    path('models/', AIModelsView.as_view(), name='models'),
     path('operations/', AIOperationsView.as_view(), name='operations'),
     path('summaries/<uuid:summary_id>/', SummaryTaskView.as_view(), name='summary-task'),
     path('conversations/', ConversationListView.as_view(), name='conversations'),

@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useId, useRef, useState } from 'react'
 import { CircleHelp, Plus, Sparkles, Trash2 } from 'lucide-react'
 import CustomSelect from '../CustomSelect'
@@ -35,7 +36,7 @@ export default function VideoQuestionDialog({ question, startTime = 0, duration,
     finally { lock.current = false; setSaving(false) }
   }
   return <VideoDialog title={question ? 'Chỉnh sửa câu hỏi' : 'Tạo câu hỏi theo mốc'} pending={saving} onClose={onClose}><form onSubmit={submit} className="video-form">
-    {error && <div role="alert" className="error-banner">{error}</div>}
+    {error && <StatusNotice variant="error" role="alert" className="error-banner">{error}</StatusNotice>}
     <label htmlFor={`${prefix}-kind`}>Loại câu hỏi</label><CustomSelect id={`${prefix}-kind`} aria-label="Loại câu hỏi" value={kind} disabled={saving} onChange={(event) => setKind(event.target.value)}><option value="MCQ">Trắc nghiệm</option><option value="TEXT">Tự luận</option></CustomSelect>
     <label htmlFor={`${prefix}-prompt`}>Nội dung câu hỏi</label><textarea id={`${prefix}-prompt`} rows={3} maxLength={2000} required value={prompt} disabled={saving} onChange={(event) => setPrompt(event.target.value)} />
     {kind === 'MCQ' && <><label htmlFor={`${prefix}-selection`}>Kiểu trắc nghiệm</label><CustomSelect id={`${prefix}-selection`} aria-label="Kiểu trắc nghiệm" value={multiple ? 'MULTIPLE' : 'SINGLE'} disabled={saving} onChange={(event) => { const next = event.target.value === 'MULTIPLE'; setMultiple(next); if (!next) setCorrect((ids) => ids.slice(0, 1)) }}><option value="SINGLE">Một đáp án</option><option value="MULTIPLE">Nhiều đáp án</option></CustomSelect></>}

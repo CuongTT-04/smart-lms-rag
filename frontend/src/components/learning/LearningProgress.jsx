@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, LoaderCircle } from 'lucide-react'
 import { completeClassroomDocument, courseErrorMessage } from '../../services/course.service'
@@ -90,6 +91,6 @@ export function DocumentCompletionButton({ courseId, classroomId, versionId, doc
       {pending ? <LoaderCircle size={16} className="spin" aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
       {pending ? 'Đang ghi nhận…' : 'Đánh dấu đã học'}
     </button>
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
   </div>
 }

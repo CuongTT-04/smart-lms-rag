@@ -28,7 +28,7 @@ class ChatDenseIntegrationTests(ScopeFixture):
         self.patch=patch.object(embedding,'embed_query',return_value=vector[0])
         self.patch.start();self.addCleanup(self.patch.stop)
         self.runtime=SimpleNamespace(index=index,embedding=embedding,catalog={chunk.chunk_id:chunk},
-            config={'timeout_seconds':60},generate=Mock(return_value={'status':'ANSWERED','answer':'Nội dung [1]',
+            config={'timeout_seconds':60},generate=Mock(return_value={'status':'ANSWERED','answer':'Trusted source [1]',
             'references':[{'label':1,'source_id':'S1'}],'usage':None}))
         self.data={'question':'Nội dung?', 'mode':'qa','course_id':str(self.course.pk),'session_id':str(self.session.pk)}
 

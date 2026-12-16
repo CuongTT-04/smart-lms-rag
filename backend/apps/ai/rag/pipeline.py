@@ -85,7 +85,7 @@ class RAGPipeline:
         if history is not None:
             from .conversation import validate_history
             validate_history(history)
-            if mode != 'qa' or exercise is not None:
+            if mode not in ('qa', 'general') or exercise is not None:
                 raise GenerationError('INVALID_REQUEST', 'Document memory only supports QA.')
         if not evidence and mode != "general":
             return GenerationResult(
@@ -97,9 +97,9 @@ class RAGPipeline:
         memory = None
         from .conversation import description_evidence_groups, extract_procedure_answer
         literal_procedure = extract_procedure_answer(question, evidence) if mode == 'qa' else None
-        selection_only = repair_format and (bool(description_evidence_groups(question, evidence))
-                                            or repair_reason == 'EVIDENCE_QUOTE_MISMATCH'
-                                            or literal_procedure is not None)
+        # Ordinary QA keeps model-authored explanations even during a citation repair.
+        # Exact source rendering is reserved for an explicitly requested full procedure.
+        selection_only = repair_format and literal_procedure is not None
         if history is None:
             prepared = prepare_prompt(question=question.strip(), mode=mode, contexts=evidence,
                                       exercise=exercise, config=config, provider=self.provider)
@@ -142,7 +142,8 @@ class RAGPipeline:
             if 'json_schema' in options:
                 from .conversation import (validate_copied_claim_sources, validate_description_coverage,
                                            validate_enumeration_coverage, validate_procedure_coverage,
-                                           validate_multipart_coverage)
+                                           validate_multipart_coverage, validate_definition_coverage)
+                validate_definition_coverage(question,output.text,prepared.contexts)
                 validate_procedure_coverage(question,output.text,prepared.contexts)
                 validate_enumeration_coverage(question,output.text,prepared.contexts)
                 validate_description_coverage(question,output.text,prepared.contexts)
@@ -160,7 +161,7 @@ class RAGPipeline:
             )
             if mode == "qa" and config.prompt_version in ("frozen_baseline", "efficient_grounded"):
                 validate_choice_answer(question, text)
-        if history is not None and status=='ANSWERED':
+        if history is not None and mode == 'qa' and status=='ANSWERED':
             from .conversation import validate_answer_body, validate_inline_citations
             validate_inline_citations(answer)
             validate_answer_body(answer)

@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { Link, LoaderCircle, MessageSquare, Plus, RefreshCw, X } from 'lucide-react'
 import { courseErrorMessage, createClassroomAnnouncement, listClassroomAnnouncements } from '../services/course.service'
@@ -74,7 +75,7 @@ export default function ClassroomAnnouncements({ courseId, roomId, canManage = t
       {canManage && <button ref={trigger} type="button" className="solid-button" onClick={() => { setEditing(true); setError('') }} disabled={editing || loading}><Plus size={18} />Thêm mới</button>}
       <button type="button" className="icon-button" aria-label="Tải lại bảng tin" disabled={loading || saving} onClick={() => { setLoading(true); setError(''); setRevision((v) => v + 1) }}><RefreshCw size={18} /></button>
     </div>
-    {error && <div className="error-banner" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {editing && <form className="class-announcement-composer" onSubmit={post}>
       <label htmlFor="class-announcement-content">Nội dung thông báo</label>
       <textarea id="class-announcement-content" autoFocus maxLength={5000} rows={5} placeholder="Viết thông báo cho lớp..." value={content} disabled={saving} onChange={(event) => setContent(event.target.value)} />

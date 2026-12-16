@@ -92,7 +92,7 @@
 .pdf-study-overlay.tool-text { cursor: text; }
 .pdf-study-overlay.tool-eraser { cursor: cell; }
 .pdf-study-notes { padding: 18px; border-top: 1px solid #dce5df; background: #f7faf8; }
-.pdf-study-notes label, .pdf-study-text-editor label { display: grid; gap: 10px; font-weight: 600; }
+.pdf-study-notes label { display: grid; gap: 10px; font-weight: 600; }
 .pdf-study-notes textarea { box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; padding: 12px; border: 1px solid #bfd3c5; border-radius: 8px; font: inherit; color: #234e3c; background: #fff; }
 .pdf-study-status { display: flex; align-items: center; gap: 12px; min-height: 28px; padding: 6px 14px; font-size: 12px; color: #718b7c; }
 .pdf-study-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 18px; background: #fff; border-top: 1px solid #dce5df; }
@@ -105,9 +105,14 @@
 .lesson-report-dialog input, .lesson-report-dialog textarea { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #c5d7cb; border-radius: 8px; font: inherit; color: #234e3c; background: #fff; }
 .lesson-report-dialog textarea { min-height: 110px; resize: vertical; }
 .lesson-report-dialog input:focus, .lesson-report-dialog textarea:focus { outline: 2px solid #91b39d; outline-offset: 1px; }
-.pdf-study-text-editor { padding: 16px; border-top: 1px solid #dce5df; background: #f7faf8; }
-.pdf-study-text-editor form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
-.pdf-study-text-editor input { padding: 10px; border: 1px solid #bfd3c5; border-radius: 8px; font: inherit; }
+.pdf-study-text-inline { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 4px; max-width: 92%; line-height: 1.2; transform: translate(-2px, -3px); }
+.pdf-study-text-inline input { min-width: 96px; max-width: 100%; padding: 2px 6px; border: 1.5px dashed #356b50; border-radius: 5px; background: rgba(255, 255, 255, 0.88); color: #234e3c; font-family: inherit; line-height: 1.2; box-shadow: 0 2px 8px rgba(23, 62, 47, 0.14); }
+.pdf-study-text-inline input:focus { outline: none; border-style: solid; border-color: #234e3c; background: rgba(255, 255, 255, 0.96); }
+.pdf-study-text-actions { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 6px; background: #fff; border: 1px solid #c5d7cb; box-shadow: 0 2px 6px rgba(23, 62, 47, 0.12); }
+.pdf-study-text-btn { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: #3d5a4b; cursor: pointer; }
+.pdf-study-text-btn:hover:not(:disabled) { background: #e6f0e9; color: #1b4230; }
+.pdf-study-text-btn.is-confirm { color: #234e3c; }
+.pdf-study-text-btn:disabled { opacity: 0.4; cursor: default; }
 .pdf-canvas-reader:fullscreen { display: flex; flex-direction: column; background: #e3ebe6; border: 0; border-radius: 0; }
 .pdf-canvas-reader:fullscreen .pdf-reader-viewport { flex: 1; height: auto; min-height: 0; }
 .pdf-canvas-reader:fullscreen .pdf-study-feedback { display: none; }
@@ -124,3 +129,7 @@
 .pdf-selection-layer ::selection { background: #3877cb55; }
 .pdf-reader-viewport.tool-hand { cursor: grab; touch-action: none; user-select: none; }
 .pdf-reader-viewport.tool-hand.is-dragging { cursor: grabbing; }
+
+.classroom-edit-dialog .custom-select-trigger { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 14px; border-radius: 8px; }
+.documents-page > label { max-width: 560px; margin-block: 20px; font-size: 14px; }
+.documents-page > label > .custom-select-trigger { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 14px; border-radius: 8px; }

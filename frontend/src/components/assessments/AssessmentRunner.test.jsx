@@ -163,3 +163,55 @@ it('uses round single controls and square multiple controls in one quiz and save
   await userEvent.click(screen.getByRole('button',{name:'Lưu bản nháp',exact:true}))
   expect(saveAssessmentDraft).toHaveBeenCalledWith('/assessments/a1/attempts/at1/',{revision:0,answers:{q1:'b',q2:['a','b']}})
 })
+
+it('saves and pauses timed practice on leaving even without answer edits', async () => {
+  const { unmount } = render(<AssessmentRunner path="/assessments/a1/" info={{...info,duration_seconds:600}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))
+  unmount()
+  await waitFor(() => expect(saveAssessmentDraft).toHaveBeenCalledWith('/assessments/a1/attempts/at1/', {revision:0,timer_action:'pause',answers:{}}))
+})
+it('persists answers on hiding the tab and resumes the same practice timer when visible', async () => {
+  const visibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+  try {
+    saveAssessmentDraft.mockImplementation(async (_, values) => ({...draft(), answers:values.answers, revision:values.revision+1, remaining_seconds:590, timer_paused:values.timer_action==='pause'}))
+    render(<AssessmentRunner path="/assessments/a1/" info={{...info,duration_seconds:600}} />)
+    await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))
+    await userEvent.click(screen.getByRole('radio',{name:'Lựa chọn A'}))
+    Object.defineProperty(document, 'visibilityState', {configurable:true,value:'hidden'})
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(saveAssessmentDraft).toHaveBeenCalledWith('/assessments/a1/attempts/at1/', {revision:0,timer_action:'pause',answers:{q1:'a'}}))
+    expect(await screen.findByText(/Tạm dừng · Còn/)).toBeVisible()
+    Object.defineProperty(document, 'visibilityState', {configurable:true,value:'visible'})
+    fireEvent(document, new Event('visibilitychange'))
+    await waitFor(() => expect(saveAssessmentDraft).toHaveBeenCalledWith('/assessments/a1/attempts/at1/', {revision:1,timer_action:'resume',answers:{q1:'a'}}))
+    expect(screen.getByRole('radio',{name:'Lựa chọn A'})).toBeChecked()
+  } finally {
+    if (visibility) Object.defineProperty(document, 'visibilityState', visibility)
+    else delete document.visibilityState
+  }
+})
+it('does not display a countdown for unlimited practice', async () => {
+  const { container } = render(<AssessmentRunner path="/assessments/a1/" info={{...info,duration_seconds:null}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))
+  expect(screen.getByText('Không giới hạn thời gian')).toBeVisible()
+  expect(container.querySelector('time.assessment-time')).toBeNull()
+})
+
+it('shows each teacher question hint immediately in practice and hides it in TEST', async () => {
+  const { rerender } = render(<AssessmentRunner path="/assessments/a1/" info={info} onRequestAssistance={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))
+  const hint = screen.getByRole('region', {name:'Gợi ý giáo viên câu 1'})
+  expect(hint).toBeVisible()
+  expect(screen.getByText('Gợi ý riêng')).toBeVisible()
+  expect(hint.closest('details')).toBeNull()
+  rerender(<AssessmentRunner path="/assessments/a1/" info={{...info,mode:'TEST'}} onRequestAssistance={vi.fn()} />)
+  expect(screen.queryByRole('region', {name:'Gợi ý giáo viên câu 1'})).not.toBeInTheDocument()
+  expect(screen.queryByText('Gợi ý riêng')).not.toBeInTheDocument()
+})
+it('does not show an empty teacher question hint', async () => {
+  assessmentWrite.mockResolvedValueOnce({...draft(),questions:[{...question,hint:'   '}]})
+  render(<AssessmentRunner path="/assessments/a1/" info={info} onRequestAssistance={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))
+  expect(screen.queryByRole('region', {name:'Gợi ý giáo viên câu 1'})).not.toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'Gợi ý bằng AI'})).toBeVisible()
+})

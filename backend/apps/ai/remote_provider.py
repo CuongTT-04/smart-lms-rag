@@ -63,7 +63,7 @@ class RemoteModelProvider:
         except HTTPError as error:
             try:code=json.loads(error.read(4096)).get('code')
             except Exception:code=None
-            if error.code in (401,404,409) or code=='INVALID_MODEL_PROFILE':
+            if error.code in (401,404,409) or code in ('INVALID_MODEL_PROFILE', 'UNSUPPORTED_FIELDS'):
                 raise GenerationError('GENERATION_CONFIG_MISMATCH','Gateway does not support the requested inference contract') from error
             allowed={'TOKEN_LIMIT_EXCEEDED','INVALID_REQUEST','INVALID_GENERATION','EMPTY_OUTPUT','GENERATION_TIMEOUT',
                      'OUTPUT_LIMIT_REACHED','INCOMPLETE_GENERATION','OUT_OF_MEMORY','GENERATION_BUSY'}

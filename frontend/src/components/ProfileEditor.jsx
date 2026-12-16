@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, Check, Info, CircleUserRound, LoaderCircle, LogOut, Save, ShieldCheck, Trash2, Upload, X } from 'lucide-react'
 import AuthField from './AuthField'
@@ -175,8 +176,8 @@ export default function ProfileEditor({ user, onUserUpdated, onSessionExpired, o
     </div>
     {file && <p className="avatar-filename">{file.name}</p>}
     {fields.avatar && <p className="field-error" role="alert">{fields.avatar}</p>}
-    {error && <div className="error-banner" role="alert"><AlertCircle size={18} />{error}</div>}
-    {notice && <div className={`${noticeVariant}-banner profile-notice`} role="status">{noticeVariant === 'success' ? <Check size={18} /> : <Info size={18} />}{notice}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert"><AlertCircle size={18} />{error}</StatusNotice>}
+    {notice && <StatusNotice variant="error" className={`${noticeVariant}-banner profile-notice`} role="status">{noticeVariant === 'success' ? <Check size={18} /> : <Info size={18} />}{notice}</StatusNotice>}
     <div className="profile-tabs" role="tablist" aria-label="Quản lý tài khoản">
       {[['identity', 'Thông tin chung'], ...(roleFields.length ? [['profile', 'Hồ sơ']] : []), ['security', 'Bảo mật']].map(([key, label]) => <button key={key} type="button" role="tab" id={`tab-${key}`} aria-selected={tab === key} aria-controls="profile-panel" disabled={disabled} onClick={() => switchTab(key)}>{label}</button>)}
     </div>

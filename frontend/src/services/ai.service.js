@@ -63,7 +63,7 @@ export function chatErrorMessage(error) {
     INCOMPLETE_GENERATION: 'AI chưa hoàn tất câu trả lời. Vui lòng thử lại.',
     GENERATION_TIMEOUT: 'AI xử lý quá lâu. Vui lòng thử lại hoặc chia nhỏ câu hỏi.',
     GENERATION_BUSY: 'AI đang xử lý các yêu cầu khác. Vui lòng thử lại sau.',
-    AI_QUOTA_EXCEEDED: 'Bạn đã dùng hết hạn mức AI trong một giờ. Bạn vẫn có thể đọc học liệu và thử AI lại sau.',
+    AI_QUOTA_EXCEEDED: 'Bạn đã dùng hết hạn mức AI của chu kỳ hiện tại. Vui lòng chờ làm mới; bạn vẫn có thể đọc học liệu.',
     AI_QUEUE_FULL: 'Hàng đợi AI đã đầy. Vui lòng thử lại sau.',
     AI_QUEUE_TIMEOUT: 'AI chưa đến lượt xử lý yêu cầu của bạn. Vui lòng thử lại sau.',
     OUT_OF_MEMORY: 'Dịch vụ AI thiếu bộ nhớ xử lý. Vui lòng thử lại sau.',

@@ -52,7 +52,8 @@ it('keeps the dialog open with a visible error if removal fails', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Gỡ học liệu' }))
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận gỡ' }))
   const dialog = screen.getByRole('dialog')
-  expect(await within(dialog).findByRole('alert')).toBeVisible()
+  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(within(dialog).queryByRole('alert')).toBeNull()
   expect(within(dialog).getByRole('button', { name: 'Xác nhận gỡ' })).toBeEnabled()
 })
 it('keeps the replacement key after an uncertain network result',async()=>{

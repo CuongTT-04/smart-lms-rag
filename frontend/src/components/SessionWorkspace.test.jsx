@@ -1,8 +1,20 @@
-import { expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SessionWorkspace from './SessionWorkspace'
 import { updateClassroomSession } from '../services/course.service'
+import { listAssessments, getAssessment } from '../services/assessment.service'
+import { sendChat } from '../services/ai.service'
+vi.mock('../services/assessment.service', async (original) => ({
+  ...await original(), listAssessments: vi.fn(async () => []), getAssessment: vi.fn(),
+}))
+vi.mock('../services/ai.service', async (original) => ({ ...await original(), sendChat: vi.fn() }))
+beforeEach(() => {
+  listAssessments.mockReset().mockResolvedValue([])
+  getAssessment.mockReset()
+  sendChat.mockReset()
+})
+
 vi.mock('../services/course.service', async (original) => ({ ...await original(), updateClassroomSession: vi.fn(async (_, __, ___, values) => ({ id: 's1', ...values })) }))
 vi.mock('./documents/CourseDocuments', () => ({ default: () => <div>Học liệu buổi học</div> }))
 vi.mock('./videos/SessionVideos', () => ({ default: ({ uploading, onUploadingChange }) => <div>Trình phát video buổi học{uploading && <div role="dialog" aria-label="Tải video"><button onClick={() => onUploadingChange(false)}>Hủy tải video</button></div>}</div> }))
@@ -99,4 +111,63 @@ it('uses the same session layout for students without teacher management actions
   expect(screen.queryByRole('button', { name: 'Đã tạo buổi học' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Trợ lý Ayo' }))
   expect(screen.getByRole('complementary', { name: 'Trợ lý Ayo — Bạn đồng hành học tập' })).toBeVisible()
+})
+
+
+it.each(['TEXT','QUIZ'])('selects assistant type only inside student practice and preserves its draft (%s)', async (kind) => {
+  const practice = { id:'type-practice', title:'Bài ôn tập nhiều ý', mode:'PRACTICE', kind,
+    description:'Đề công khai', due_at:'2099-01-01T00:00:00Z', server_now:new Date().toISOString(),
+    attempts:[], questions:kind === 'QUIZ' ? [{id:'question-1',prompt:'Câu hỏi công khai',choices:[]}] : [] }
+  listAssessments.mockResolvedValue([practice])
+  getAssessment.mockResolvedValue(practice)
+  render(<SessionWorkspace canManage={false} course={{id:'c1'}} room={{id:'r1'}}
+    session={{id:'type-selector-'+kind,title:'Buổi học',is_draft:false}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Trợ lý Ayo'}))
+  const selector = screen.getByRole('combobox',{name:'Kiểu trợ lý'})
+  expect(selector).toHaveTextContent('Hỏi đáp')
+  await userEvent.click(selector)
+  const unavailable = screen.getByRole('option',{name:'Gợi ý ôn tập'})
+  expect(unavailable).toHaveAttribute('aria-disabled','true')
+  await userEvent.click(unavailable)
+  expect(selector).toHaveTextContent('Hỏi đáp')
+  await userEvent.keyboard('{Escape}')
+  await userEvent.click(screen.getByRole('button',{name:'Bài tập',exact:true}))
+  await screen.findAllByRole('heading',{name:'Bài ôn tập nhiều ý'})
+  await act(async () => {})
+  await userEvent.click(selector)
+  expect(screen.getByRole('option',{name:'Gợi ý ôn tập'})).not.toHaveAttribute('aria-disabled')
+  await userEvent.click(screen.getByRole('option',{name:'Gợi ý ôn tập'}))
+  const assistant = screen.getByRole('complementary',{name:'Trợ lý Ayo — Bạn đồng hành học tập'})
+  expect(selector).toHaveTextContent('Gợi ý ôn tập')
+  expect(within(assistant).getByText('Gợi ý cho bài')).toBeVisible()
+  expect(within(assistant).queryByRole('button',{name:'Hỏi đáp học liệu'})).not.toBeInTheDocument()
+  if (kind === 'QUIZ') expect(within(assistant).getByText('Câu 1')).toBeVisible()
+  const input = within(assistant).getByRole('textbox',{name:'Câu hỏi cho ayo'})
+  await userEvent.type(input,'Phần em đang làm dở')
+  await userEvent.click(selector)
+  await userEvent.click(screen.getByRole('option',{name:'Hỏi đáp',exact:true}))
+  expect(within(assistant).queryByRole('textbox',{name:'Câu hỏi cho ayo'})).not.toBeInTheDocument()
+  await userEvent.click(selector)
+  await userEvent.click(screen.getByRole('option',{name:'Gợi ý ôn tập'}))
+  expect(within(assistant).getByRole('textbox',{name:'Câu hỏi cho ayo'})).toHaveValue('Phần em đang làm dở')
+  await userEvent.click(screen.getByRole('button',{name:'Video',exact:true}))
+  expect(selector).toHaveTextContent('Hỏi đáp')
+  await userEvent.click(selector)
+  expect(screen.getByRole('option',{name:'Gợi ý ôn tập'})).toHaveAttribute('aria-disabled','true')
+  expect(sendChat).not.toHaveBeenCalled()
+})
+
+it('keeps AI unavailable when the student opens a TEST assessment', async () => {
+  const test={id:'type-test',title:'Bài kiểm tra',kind:'TEXT',mode:'TEST',
+    due_at:'2099-01-01T00:00:00Z',server_now:new Date().toISOString(),attempts:[],questions:[]}
+  listAssessments.mockResolvedValue([test])
+  getAssessment.mockResolvedValue(test)
+  render(<SessionWorkspace canManage={false} course={{id:'c1'}} room={{id:'r1'}}
+    session={{id:'type-selector-test',title:'Buổi học',is_draft:false}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Trợ lý Ayo'}))
+  await userEvent.click(screen.getByRole('button',{name:'Bài tập',exact:true}))
+  await screen.findAllByRole('heading',{name:'Bài kiểm tra'})
+  expect(screen.getByRole('button',{name:'Trợ lý Ayo'})).toBeDisabled()
+  expect(screen.queryByRole('combobox',{name:'Kiểu trợ lý'})).not.toBeInTheDocument()
+  expect(sendChat).not.toHaveBeenCalled()
 })

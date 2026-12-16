@@ -6,6 +6,10 @@ import { listConversations, createConversation, getConversation, deleteConversat
 import { clearTopToasts } from '../../utils/topToast'
 import { documentStatus } from '../../services/document.service'
 
+vi.mock('../../services/ai-models.service', () => ({ getAIModels: vi.fn().mockResolvedValue({ models: [
+  { profile: 'tuned_rag', name: 'Ayo-Noob-1.0', available: true },
+  { profile: 'base_rag', name: 'Qwen2.5 7B NF4', available: true },
+] }) }))
 vi.mock('../../services/ai.service', () => ({ listConversations: vi.fn(), createConversation: vi.fn(),
   getConversation: vi.fn(), deleteConversation: vi.fn(), sendChat: vi.fn(), sendChatFeedback: vi.fn(), advanceSummaryTask: vi.fn(), getSummaryTask: vi.fn(), chatErrorMessage: () => 'Không thể tải hội thoại.' }))
 vi.mock('../../services/document.service', () => ({ documentStatus: vi.fn() }))
@@ -56,7 +60,7 @@ it('summarizes with the selected model and opens citations without creating a ch
   render(<SessionAssistant scope={scope} documentId="doc" documentVersion="v" onOpenCitation={onOpenCitation} />)
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Mô hình AI' })).toBeEnabled())
   await userEvent.click(screen.getByRole('combobox', { name: 'Mô hình AI' }))
-  await userEvent.click(screen.getByRole('option', { name: /Base RAG/ }))
+  await userEvent.click(screen.getByRole('option', { name: /Qwen2.5 7B NF4/ }))
   await userEvent.click(screen.getByRole('combobox', { name: 'Chế độ' }))
   await userEvent.click(screen.getByRole('option', { name: /Tóm tắt học liệu/ }))
   await waitFor(() => expect(screen.getByRole('button', { name: 'Gửi yêu cầu tóm tắt' })).toBeEnabled())
@@ -83,7 +87,7 @@ it('keeps the summary panel mounted and preserves page range when switching mode
   const callsBefore = documentStatus.mock.calls.length
 
   await userEvent.click(screen.getByRole('combobox', { name: 'Mô hình AI' }))
-  await userEvent.click(screen.getByRole('option', { name: /Base RAG/ }))
+  await userEvent.click(screen.getByRole('option', { name: /Qwen2.5 7B NF4/ }))
 
   expect(screen.getByLabelText('Tóm tắt nội dung học liệu')).toBe(panel)
   expect(screen.getByLabelText('Đến trang PDF')).toHaveValue(5)
@@ -282,10 +286,10 @@ it('defaults to course materials and supports explicit opt-in general knowledge 
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'Câu hỏi cho ayo' })).toBeEnabled())
   const source = screen.getByRole('combobox', { name: 'Chế độ' })
   const model = screen.getByRole('combobox', { name: 'Mô hình AI' })
-  expect(model).toHaveTextContent('Noob 1.0')
+  expect(model).toHaveTextContent('Ayo-Noob-1.0')
   await userEvent.click(model)
-  await userEvent.click(screen.getByRole('option', { name: 'Base RAG', exact: true }))
-  expect(model).toHaveTextContent('Base RAG')
+  await userEvent.click(screen.getByRole('option', { name: 'Qwen2.5 7B NF4', exact: true }))
+  expect(model).toHaveTextContent('Qwen2.5 7B NF4')
   expect(sendChat).not.toHaveBeenCalled()
   expect(source).toHaveTextContent('Theo học liệu')
   expect(screen.getByText('Ayo có thể sai - Hãy đối chiếu với học liệu')).toBeVisible()
@@ -297,8 +301,10 @@ it('defaults to course materials and supports explicit opt-in general knowledge 
   expect(screen.getByText('Ayo có thể sai - Hãy đối chiếu với học liệu')).toBeVisible()
   await userEvent.type(screen.getByRole('textbox', { name: 'Câu hỏi cho ayo' }), 'O(n log n) là gì?{Enter}')
   expect(await screen.findByText('Kiến thức tổng quát · Không trích dẫn từ học liệu khóa học')).toBeVisible()
-  expect(createConversation).not.toHaveBeenCalled()
-  expect(sendChat.mock.calls[0][0]).toEqual({ ...scope, model_profile: 'base_rag', question: 'O(n log n) là gì?', mode: 'general' })
+  expect(createConversation).toHaveBeenCalled()
+  expect(sendChat.mock.calls[0][0]).toMatchObject({ ...scope, document_ids: ['doc'], conversation_id: 'new-conv',
+    model_profile: 'base_rag', question: 'O(n log n) là gì?', mode: 'general' })
+  expect(sendChat.mock.calls[0][0].client_message_id).toBeTruthy()
   expect(screen.queryByText(/Nguồn học liệu/)).not.toBeInTheDocument()
 })
 

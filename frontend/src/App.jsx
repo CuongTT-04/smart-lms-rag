@@ -14,6 +14,7 @@ import { clearAccessToken } from './services/api'
 import { clearNavigation, NavigationProvider } from './hooks/useHistoryState'
 import NotificationProvider from './components/notifications/NotificationProvider'
 import TopToastViewport from './components/TopToastViewport'
+import { clearTopToasts } from './utils/topToast'
 
 const AdminPage = lazy(() => import('./admin/AdminPage'))
 const TeacherHomePage = lazy(() => import('./pages/TeacherHomePage'))
@@ -108,6 +109,7 @@ export default function App() {
   }, [publicPage])
 
   function handleAuthenticated(user) {
+    clearTopToasts()
     // Ignore any earlier bootstrap request that may finish after this login.
     sessionRequestId.current += 1
     const next = safePublicNext(new URLSearchParams(window.location.search).get('next'))
@@ -124,6 +126,7 @@ export default function App() {
   }
 
   function handleSessionExpired(notice, noticeVariant = 'warning') {
+    clearTopToasts()
     sessionRequestId.current += 1
     clearNavigation(session.user?.id)
     clearAccessToken()
@@ -132,6 +135,7 @@ export default function App() {
 
   useEffect(() => {
     function expired(event) {
+      clearTopToasts()
       const notice = event?.detail?.notice || 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'
       sessionRequestId.current += 1
       clearNavigation(session.user?.id)
@@ -160,6 +164,7 @@ export default function App() {
     setLanding(false)
     try {
       await logout()
+      clearTopToasts()
       clearNavigation(session.user?.id)
       setSession({ checking: false, user: null, error: '' })
     } catch (error) {
@@ -167,6 +172,7 @@ export default function App() {
         try {
           const active = await currentUser()
           if (!active) {
+            clearTopToasts()
             clearAccessToken()
             clearNavigation(session.user?.id)
             setSession({ checking: false, user: null, error: '' })
@@ -174,6 +180,7 @@ export default function App() {
           }
         } catch (sessionError) {
           if (sessionError.status === 401) {
+            clearTopToasts()
             clearAccessToken()
             clearNavigation(session.user?.id)
             setSession({ checking: false, user: null, error: '' })

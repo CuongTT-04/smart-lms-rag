@@ -21,6 +21,28 @@ class BackendInferenceTests(TestCase):
                 prompt_version='bounded_guidance',max_input_tokens=3584,max_output_tokens=1024,timeout_seconds=90,temperature=0)
     messages=[{'role':'system','content':'Policy from BE'},{'role':'user','content':'Question'}]
 
+    @patch('apps.ai.backend_inference.generate_answer')
+    @patch('apps.ai.remote._generate_legacy_answer')
+    def test_live_qa_uses_backend_pipeline_and_keeps_profile_history_and_access_check(self, legacy, generate):
+        from apps.ai.remote import generate_answer
+        before = lambda: None
+        arguments = dict(question='Khái niệm này là gì?', mode='qa', contexts=[], exercise=None,
+                         config=self.config, history=[], model_profile='base_rag', before_request=before)
+        generate.return_value = {'status': 'INSUFFICIENT_EVIDENCE'}
+        self.assertEqual(generate_answer(**arguments), generate.return_value)
+        self.assertEqual(generate.call_args.kwargs['history'], [])
+        self.assertEqual(generate.call_args.kwargs['model_profile'], 'base_rag')
+        self.assertIs(generate.call_args.kwargs['before_request'], before)
+        legacy.assert_not_called()
+
+    @patch('apps.ai.backend_inference.generate_answer', side_effect=DocumentError('GENERATION_CONFIG_MISMATCH', 'Unavailable', 503))
+    @patch('apps.ai.remote._generate_legacy_answer')
+    def test_qa_does_not_silently_fall_back_to_old_notebook_policy(self, legacy, generate):
+        from apps.ai.remote import generate_answer
+        with self.assertRaises(DocumentError):
+            generate_answer(question='Q',mode='qa',contexts=[],exercise=None,config=self.config)
+        legacy.assert_not_called()
+
     def test_backend_pipeline_builds_policy_and_rejects_unknown_citation_locally(self):
         from apps.ai.backend_inference import generate_answer
         calls=[]

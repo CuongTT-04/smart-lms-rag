@@ -1,3 +1,5 @@
+import StatusNotice from '../StatusNotice'
+import CustomSelect from '../CustomSelect'
 import { useEffect, useRef, useState } from 'react'
 import { Download, RefreshCw, Search, ShieldAlert, Users } from 'lucide-react'
 import VideoDialog from '../videos/VideoDialog'
@@ -21,7 +23,7 @@ function GradeDialog({ path, initial, onClose, onSaved }) {
   const [error, setError] = useState('')
   const filePath = `${path}attempts/${info.id}/`
   return <VideoDialog title={`${info.student_name} · Lượt ${info.number}`} pending={busy} onClose={onClose}><div className="assessment-review">
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     <p>Nộp lúc {dateLabel(info.submitted_at)}{info.auto_submitted ? ' · Tự chốt khi hết giờ' : ''}</p>
     {info.questions?.length ? info.questions.map((q, index) => <article key={q.id} className="assessment-review-question"><strong>Câu {index+1}: {q.prompt}</strong>{q.choices.map((c) => <p key={c.id} className={correctIds(q).includes(c.id) ? 'assessment-correct' : ''}>{answerIds(info.answers[q.id]).includes(c.id) ? q.multiple ? '☑ ' : '● ' : q.multiple ? '☐ ' : '○ '}{c.text}{correctIds(q).includes(c.id) ? ' · Đáp án đúng' : ''}</p>)}</article>) : <p className="assessment-prewrap">{info.text || 'Bài nộp bằng tệp.'}</p>}
     {info.file_name && <button className="outline-button" type="button" onClick={() => downloadAssessmentFile(`${filePath}file/`, info.file_name).catch((err) => setError(courseErrorMessage(err)))}><Download size={16} />{info.file_name}</button>}
@@ -70,8 +72,8 @@ export default function AssessmentDashboard({ path, info }) {
   }, [path, filters, revision])
   const current = data?.filterKey === filters ? data : null
   return <section className="assessment-dashboard" aria-label="Dashboard bài tập"><div className="assessment-dashboard-heading"><h3><Users size={20} />Dashboard · {info.mode === 'TEST' ? 'Kiểm tra' : 'Ôn tập'}</h3><div className="assessment-actions"><button className="outline-button" type="button" disabled={!current || exporting} onClick={async () => { setExporting(true); try { await downloadAssessmentFile(`${path}export/?${filters}`, `ket-qua-${info.id}.xlsx`, 'xlsx') } catch (err) { setError(courseErrorMessage(err)) } finally { setExporting(false) } }}><Download size={17} />{exporting ? 'Đang xuất...' : 'Xuất Excel'}</button><button type="button" className="icon-button" aria-label="Làm mới dashboard" onClick={() => setRevision((v) => v+1)}><RefreshCw size={18} /></button></div></div>
-    <div className="assessment-filters"><label><Search size={17} /><input aria-label="Tìm học viên" placeholder="Tìm học viên..." value={q} onChange={(e) => setQ(e.target.value)} /></label><select aria-label="Trạng thái bài nộp" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option><option value="NOT_SUBMITTED">Chưa nộp</option><option value="PENDING">Chờ chấm</option><option value="GRADED">Đã chấm</option></select></div>
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    <div className="assessment-filters"><label><Search size={17} /><input aria-label="Tìm học viên" placeholder="Tìm học viên..." value={q} onChange={(e) => setQ(e.target.value)} /></label><CustomSelect aria-label="Trạng thái bài nộp" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Tất cả trạng thái</option><option value="NOT_SUBMITTED">Chưa nộp</option><option value="PENDING">Chờ chấm</option><option value="GRADED">Đã chấm</option></CustomSelect></div>
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
     {!current ? <p role="status">Đang tải thống kê...</p> : <><div className="assessment-metrics">{[['Học viên', current.summary.total], ['Đã nộp', current.summary.submitted], ['Chưa nộp', current.summary.not_submitted], ['Chờ chấm', current.summary.pending], ['Điểm trung bình', current.summary.average ?? '—'], ...(info.mode === 'TEST' ? [['Sự kiện vi phạm', current.summary.violations]] : [])].map(([label, value]) => <article key={label}><span>{label}</span><strong>{value}</strong></article>)}</div>
     <p className="assessment-muted">Thống kê điểm dựa trên lượt đã nộp mới nhất của mỗi học viên. Lịch sử mọi lượt vẫn được giữ. Áp dụng bộ lọc hiện tại cho cả biểu đồ và Excel.</p>
     <div className="assessment-charts"><Bars title="Tiến độ nộp bài" rows={[{label:'Đã nộp', value:current.summary.submitted}, {label:'Chưa nộp', value:current.summary.not_submitted}]} /><Bars title="Phân bố điểm" rows={current.score_distribution.map((r) => ({label:r.label, value:r.count}))} /><Bars title="Bài nộp theo ngày" rows={current.submissions_by_day.map((r) => ({label:r.date, value:r.count}))} />{info.kind === 'QUIZ' && <Bars title="Tỷ lệ đúng từng câu" suffix="%" rows={current.question_stats.map((r, i) => ({label:`Câu ${i+1}: ${r.prompt}`, value:r.total ? Math.round(r.correct/r.total*100) : 0}))} />}</div>

@@ -18,6 +18,61 @@ spec.loader.exec_module(module)
 
 
 class ProfileTests(unittest.TestCase):
+    def test_inference_flags_are_restored_after_peft_reenables_gradients(self):
+        class Parameter:
+            def __init__(self):
+                self.requires_grad = True
+                self.value = object()
+            def requires_grad_(self, enabled):
+                self.requires_grad = enabled
+        class Model:
+            def __init__(self):
+                self.training = True
+                self.weight = Parameter()
+                self.disabled = False
+            def eval(self):
+                self.training = False
+            def parameters(self):
+                return [self.weight]
+            @contextmanager
+            def disable_adapter(self):
+                self.disabled = True
+                try:
+                    yield
+                finally:
+                    self.disabled = False
+                    self.weight.requires_grad_(True)
+        model = Model()
+        original = model.weight.value
+        for fail in (False, True):
+            try:
+                with module.inference_adapter_disabled(model):
+                    self.assertFalse(model.training)
+                    self.assertFalse(model.weight.requires_grad)
+                    self.assertTrue(model.disabled)
+                    if fail:
+                        raise RuntimeError('simulated generation failure')
+            except RuntimeError:
+                self.assertTrue(fail)
+            self.assertFalse(model.weight.requires_grad)
+            self.assertFalse(model.training)
+            self.assertFalse(model.disabled)
+            self.assertIs(model.weight.value, original)
+
+    def test_profile_update_drains_before_mutating_models_and_can_retry(self):
+        events=[]
+        server=SimpleNamespace(shutdown=lambda:events.append('shutdown'),
+            wait_idle=lambda timeout:False,server_close=lambda:events.append('close'))
+        service=dict(server=server,thread_alive=lambda:True,last_public_config={'model':'Qwen'})
+        with self.assertRaises(RuntimeError):
+            module.pause_profile_service(service)
+        self.assertEqual(events,['shutdown','close'])
+        self.assertTrue(service['paused'])
+        service['thread_alive']=lambda:False
+        with patch('urllib.request.urlopen') as network:
+            self.assertEqual(module.profile_public_config(service,'private'),{'model':'Qwen'})
+            network.assert_not_called()
+
     def compute_module(self):
         spec=importlib.util.spec_from_file_location('compute_cell',ROOT/'scripts/kaggle_backend_inference_cell.py')
         module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)

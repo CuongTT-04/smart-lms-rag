@@ -10,6 +10,7 @@ from apps.ai.providers.base import ModelConfig, ModelOutput, TokenUsage
 
 
 class CompletionGatewayTests(TestCase):
+    start_server = staticmethod(start_completion_gateway)
     def setUp(self):
         self.calls=[]
         self.config=ModelConfig(context_tokens=6144,max_input_tokens=3584,max_new_tokens=1024,timeout_seconds=90)
@@ -20,7 +21,7 @@ class CompletionGatewayTests(TestCase):
             return ModelOutput('Đầu ra thô',TokenUsage(12,5),'eos',self.config.model_id,self.config.revision,
                                self.config.fingerprint(),0,0.1,0.1)
         self.provider=SimpleNamespace(config=self.config,count_tokens=lambda messages:12,generate=generate)
-        self.server=start_completion_gateway([SimpleNamespace(provider=self.provider)],'x'*40,self.public,port=0)
+        self.server=self.start_server([SimpleNamespace(provider=self.provider)],'x'*40,self.public,port=0)
         self.url=f'http://127.0.0.1:{self.server.server_port}'
         self.messages=[dict(role='system',content='Prompt được backend quản lý.'),dict(role='user',content='Nội dung câu hỏi')]
 
@@ -79,3 +80,42 @@ class CompletionGatewayTests(TestCase):
                                  'additionalProperties':False},'output_regex':'[a-z]+','max_new_tokens':64,'timeout_seconds':12}
         with self.call({**self.payload(),'options':options}):pass
         self.assertEqual(self.calls[-1],(self.messages,options))
+
+class HybridCompletionGatewayTests(CompletionGatewayTests):
+    @staticmethod
+    def start_server(pipelines,token,config,**kwargs):
+        from apps.ai.inference_gateway import start_gateway
+        for pipeline in pipelines:
+            pipeline.generate_answer=lambda **values:SimpleNamespace(
+                to_dict=lambda:dict(status='ANSWERED',answer='Phản hồi cũ vẫn hoạt động.',references=[],usage=None),
+                trace=SimpleNamespace(used_source_ids=()))
+        return start_gateway(pipelines,token,{**config,'prompt_version':'efficient_grounded'},**kwargs)
+
+    def test_health_does_not_pin_backend_prompt_version_or_offer_legacy_rag(self):
+        with self.call(None,path='/health') as response:health=json.load(response)
+        self.assertIn('completion_v1',health['capabilities'])
+        self.assertIn('legacy_generate_v1',health['capabilities'])
+        payload=dict(question='Xin chào',mode='general',contexts=[],exercise=None,config=health['config'])
+        with self.call(payload,path='/generate') as response:
+            self.assertEqual(json.load(response)['output']['status'],'ANSWERED')
+
+    def test_legacy_and_raw_completion_share_the_same_admission_slots(self):
+        from concurrent.futures import ThreadPoolExecutor
+        import threading
+        entered,release=threading.Event(),threading.Event()
+        original=self.provider.generate
+        def wait(*args,**kwargs):
+            entered.set()
+            if not release.wait(4):raise RuntimeError('test timeout')
+            return original(*args,**kwargs)
+        self.provider.generate=wait
+        with ThreadPoolExecutor(1) as pool:
+            future=pool.submit(lambda:json.load(self.call(self.payload())))
+            try:
+                self.assertTrue(entered.wait(2))
+                with self.call(None,path='/health') as response:health=json.load(response)
+                payload=dict(question='Xin chào',mode='general',contexts=[],exercise=None,config=health['config'])
+                with self.assertRaises(HTTPError) as caught:self.call(payload,path='/generate')
+                self.assertEqual(caught.exception.code,429)
+            finally:release.set()
+            self.assertEqual(future.result(3)['output']['text'],'Đầu ra thô')

@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, LoaderCircle, RefreshCw, Search, UserMinus, UsersRound, X } from 'lucide-react'
@@ -55,9 +56,9 @@ function RosterRecords({ course, room, status, onMembersChanged }) {
   const filtered = (records || []).filter(({ student }) => `${student.full_name || ''} ${student.username} ${student.email || ''}`.toLocaleLowerCase('vi').includes(term))
   return <>
     <div className="roster-toolbar"><label className="search-field"><Search size={18} /><span className="sr-only">Tìm học viên trong lớp</span><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tên, tài khoản hoặc email..." /></label><span>{records === null ? '' : `${filtered.length} học viên`}</span><button type="button" className="icon-button" title="Làm mới học viên" aria-label="Làm mới học viên của lớp" disabled={pending} onClick={refresh}>{pending ? <LoaderCircle className="spin" size={18} /> : <RefreshCw size={18} />}</button></div>
-    {error && <div className="error-banner" role="alert">{error}</div>}
-    {warning && <div className="warning-banner" role="status">{warning}</div>}
-    {notice && <div className="success-banner" role="status"><Check size={18} />{notice}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
+    {warning && <StatusNotice className="warning-banner" role="status">{warning}</StatusNotice>}
+    {notice && <StatusNotice className="success-banner" role="status"><Check size={18} />{notice}</StatusNotice>}
     {records === null ? <p className="enrollment-empty">{error ? 'Chưa tải được danh sách học viên.' : 'Đang tải học viên...'}</p> : <div className="enrollment-records">
       {filtered.map((item) => <article className="enrollment-row roster-row" key={item.id}>
         <div className="roster-student"><UserAvatar user={item.student} /><div><strong>{item.student.full_name || item.student.username}</strong><small>{item.student.email || item.student.username}</small><small>Tham gia {new Date(item.enrolled_at).toLocaleDateString('vi-VN')}</small></div></div>

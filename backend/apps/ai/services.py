@@ -103,7 +103,7 @@ def validate_general_answer(output):
     return status, answer, []
 
 
-def validate_generated_answer(output, contexts, mode):
+def validate_generated_answer(output, contexts, mode, *, question=''):
     from .providers.base import GenerationError
     from .rag.guardrails import check_output_policy
     status, answer, citations = map_output(output, contexts)
@@ -111,9 +111,14 @@ def validate_generated_answer(output, contexts, mode):
         from .source_quotes import complete_quote_context
         answer = complete_quote_context(answer, citations)
     try:
+        if status == 'ANSWERED' and mode == 'qa':
+            from .rag.grounding import validate_cited_answer
+            validate_cited_answer(answer, {item['label']: item['excerpt'] for item in citations})
+            from .source_quotes import literal_list_answer
+            answer = literal_list_answer(question, citations) or answer
         check_output_policy(answer, [context['text'] for context in contexts])
     except GenerationError as exc:
-        raise invalid_generation() from exc
+        raise DocumentError(*public_validation_error(getattr(exc, 'validation_reason', None))) from exc
     return status, answer, citations
 
 
@@ -179,8 +184,15 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
                     raise DocumentError('SCOPE_CHANGED', 'Phạm vi truy cập đã thay đổi.', 409)
                 assert_scope_and_citations_live(user, scope, citations=[])
                 output = generate(runtime.generate, question=data['question'], mode='general',
-                    contexts=[], exercise=None, config=runtime.config, **model_arguments(runtime.generate,data),
+                    contexts=[], exercise=None, config=runtime.config,
+                    **({'history': history} if history is not None else {}), **model_arguments(runtime.generate,data),
                     **live_request_arguments(runtime.generate,user,data,scope,None,[]))
+                memory = None
+                if history is not None:
+                    output = dict(output)
+                    memory = output.pop('_memory', None)
+                    if not isinstance(memory, dict) or memory.get('protocol') != 'chat_history_v1':
+                        raise DocumentError('GENERATION_CONFIG_MISMATCH', 'Cần cập nhật dịch vụ để hỗ trợ hội thoại ngoài nguồn.', 503)
                 status, answer, citations = validate_general_answer(output)
                 validate_final_scope(user, data, scope, None, [])
                 final_scope_checked = True
@@ -206,25 +218,45 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
             raise invalid_generation()
         return {'request_id': request_id, 'status': status, 'mode': 'general',
                 'knowledge_source': 'general', 'answer': answer, 'citations': [],
-                'timing': {'total_ms': round(elapsed, 3)}, **model_metadata(runtime.generate,data)}
+                'timing': {'total_ms': round(elapsed, 3)},
+                **({'memory': memory} if memory is not None else {}), **model_metadata(runtime.generate,data)}
     recovered_event = None
     contexts=[]
     memory=None
     final_scope_checked=False
     from .rag.conversation import extract_procedure_answer, is_full_procedure_question, retrieval_query
     retrieval_question=retrieval_query(data['question'],history)
+    generation_exercise = exercise
     if exercise:
-        prompt = (exercise.get('question') or {}).get('prompt', '')
-        retrieval_question = '\n'.join(filter(None, (
-            exercise['title'], prompt, exercise['description'], retrieval_question,
-        )))[:8000]
+        from .hints import select_exercise_requirement
+        requirement = select_exercise_requirement(exercise, data['question'])
+        if requirement:
+            retrieval_question = (requirement['text'] + '\n' + data['question'])[:8000]
+            # Keep the original exercise for all policy/scope checks. The model sees
+            # the selected public task so unrelated parts cannot steer its source choice.
+            generation_exercise = {**exercise, 'description': requirement['text']}
+        elif tutoring is not None and tutoring['action'] == 'practice':
+            from .rag.conversation import retrieval_query as contextual_query
+            previous = [dict(question=row['user'], answer=row['assistant']) for row in tutoring['history']]
+            retrieval_question = contextual_query(data['question'], previous)
+        else:
+            prompt = (exercise.get('question') or {}).get('prompt', '')
+            retrieval_question = '\n'.join(filter(None, (
+                exercise['title'], prompt, exercise['description'], retrieval_question,
+            )))[:8000]
     if scope.allowed_version_ids:
         runtime=runtime or get_runtime()
         try:
+            qa_reranker = getattr(runtime, 'qa_reranker', None) if data['mode']=='qa' else None
+            if data['mode']=='qa':
+                from .rag.conversation import definition_topic
+                if definition_topic(data['question']):
+                    from .retrieval.reranker import DefinitionContextSelector
+                    qa_reranker = DefinitionContextSelector(qa_reranker)
             hits=retrieve_dense_authorized(user,retrieval_question,scope,runtime.index,runtime.embedding,
                 catalog=runtime.catalog,top_k=5,
                 include_procedure_continuations=data['mode']=='qa' and is_full_procedure_question(data['question']),
-                qa_reranker=getattr(runtime, 'qa_reranker', None) if data['mode']=='qa' else None)
+                qa_reranker=qa_reranker)
         except DocumentError as exc:
             if exc.code == 'RETRIEVAL_NOT_READY':
                 raise
@@ -234,6 +266,16 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         hits=_order_contexts_for_reading(hits)
         contexts=[{'source_id':f'S{i}', 'chunk_id':hit['chunk_id'],'text':hit['text'],
             **{key:value for key,value in hit['source'].items() if key!='course_id'}} for i,hit in enumerate(hits,1)]
+    qa_options = {}
+    if data['mode'] == 'qa' and contexts:
+        import inspect
+        from .rag.grounding import question_has_support, semantic_check_for_hit
+        # Rank is assigned before small sets are reordered for page reading.
+        first_hit = min(hits, key=lambda hit: hit.get('rank', 1))
+        if 'semantic_check' in inspect.signature(runtime.generate).parameters:
+            qa_options['semantic_check'] = semantic_check_for_hit(first_hit, runtime.embedding)
+        if not question_has_support(retrieval_question, contexts, **qa_options):
+            contexts = []
     if contexts:
         # Retrieval and runtime setup may have taken long enough for access to change.
         if enforce_chat_policy(user, data) != exercise:
@@ -241,7 +283,8 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
         assert_scope_and_citations_live(user, scope, citations=contexts)
         try:
             use_structured_qa=history is None and data['mode']=='qa' and exercise is None
-            arguments=dict(question=data['question'], mode=data['mode'], contexts=contexts, exercise=exercise, config=runtime.config)
+            arguments=dict(question=data['question'], mode=data['mode'], contexts=contexts, exercise=generation_exercise, config=runtime.config)
+            arguments.update(qa_options)
             arguments.update(model_arguments(runtime.generate,data))
             arguments.update(live_request_arguments(runtime.generate,user,data,scope,exercise,contexts))
             if history is not None:
@@ -269,7 +312,7 @@ def answer_chat(*, user, data, request_id, runtime=None, history=None, tutoring=
                     memory_ack=output.pop('_memory',None)
                     if not isinstance(memory_ack,dict) or memory_ack.get('protocol')!='chat_history_v1':
                         raise DocumentError('GENERATION_CONFIG_MISMATCH','Gateway chưa hỗ trợ context nhiều lượt. Cần đồng bộ cell mới.',503)
-                status,answer,citations=validate_generated_answer(output,contexts,data['mode'])
+                status,answer,citations=validate_generated_answer(output,contexts,data['mode'],question=data['question'])
                 validate_final_scope(user,data,scope,exercise,citations)
                 final_scope_checked=True
         except DocumentError as exc:

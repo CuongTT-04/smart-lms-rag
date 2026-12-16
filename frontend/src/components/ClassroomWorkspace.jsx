@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { useHistoryState } from '../hooks/useHistoryState'
 import { ArrowLeft, BookOpen, Check, ChevronRight, Copy, GraduationCap, LoaderCircle, Plus, Pencil, RefreshCw, Trash2, UsersRound } from 'lucide-react'
@@ -85,7 +86,7 @@ export default function ClassroomWorkspace({ course, initialRoom, onBack, onCour
         <div className="class-hero-actions">{canManage && <><div className="class-hero-code"><span>Mã lớp</span><code>{room.class_code}</code><button type="button" className="icon-button" onClick={copy} aria-label="Sao chép mã lớp">{copiedCode === room.class_code ? <Check size={17} /> : <Copy size={17} />}</button></div><button type="button" className="class-hero-primary" onClick={() => setEditing(true)}><Pencil size={18} />Chỉnh sửa lớp học</button></>}</div>
       </div>
     </header>
-    {error && <div className="error-banner" role="alert">{error}</div>}{notice && <div className="success-banner" role="status"><Check size={18} />{notice}</div>}
+    {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}{notice && <StatusNotice className="success-banner" role="status"><Check size={18} />{notice}</StatusNotice>}
     <nav className="detail-tabs class-workspace-tabs" aria-label="Điều hướng lớp học">{[['news', 'Bảng tin'], ['sessions', 'Buổi học'], ['people', 'Học viên'], ['results', 'Kết quả']].map(([value, label]) => <button type="button" key={value} className={tab === value ? 'active' : ''} onClick={() => { setTab(value); setSelected(null) }} aria-current={tab === value ? 'page' : undefined}>{label}</button>)}</nav>
     {tab === 'sessions' && <section className="class-session-list" aria-label="Buổi học">
       <div className="class-content-toolbar">{canManage && <button type="button" className="solid-button" disabled={loading || creating} onClick={addSession}>{creating ? <LoaderCircle size={18} className="spin" /> : <Plus size={18} />}{creating ? 'Đang tạo...' : 'Thêm mới'}</button>}<button type="button" className="icon-button" aria-label="Tải lại buổi học" disabled={loading || creating} onClick={() => { setLoading(true); setError(''); setRevision((value) => value + 1) }}><RefreshCw size={18} /></button></div>

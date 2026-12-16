@@ -12,7 +12,7 @@ from django.db import transaction
 from django.db.models import Count, Sum, Avg
 from django.utils import timezone
 from apps.documents.exceptions import DocumentError
-from .models import GenerationGate, GenerationEvent, AIUsagePolicy
+from .models import GenerationGate, GenerationEvent, AIUsagePolicy, AIUsageWindow
 from .runtime import setting
 from .rag.errors import VALIDATION_ERROR_CODES
 
@@ -40,7 +40,18 @@ def limits():
 
 def _lock():
     GenerationGate.objects.get_or_create(pk=1)
-    GenerationGate.objects.select_for_update().get(pk=1)
+    return GenerationGate.objects.select_for_update().get(pk=1)
+
+
+def _usage_window(user, now, gate):
+    # Caller holds the shared gate: concurrent workers cannot spend the same slot.
+    window, _ = AIUsageWindow.objects.get_or_create(user=user, defaults={'epoch': gate.quota_epoch})
+    if window.epoch != gate.quota_epoch or (window.started_at and now >= window.started_at + timedelta(hours=1)):
+        window.epoch = gate.quota_epoch
+        window.started_at = None
+        window.used = 0
+        window.save(update_fields=['epoch', 'started_at', 'used'])
+    return window
 
 
 def _expire(now):
@@ -54,18 +65,24 @@ def admit(user, mode):
         raise ValueError('Unknown generation mode')
     error = None
     with transaction.atomic():
-        _lock()
+        gate = _lock()
         policy = limits()
         now = timezone.now()
         _expire(now)
-        hourly = GenerationEvent.objects.filter(user=user, created_at__gt=now-timedelta(hours=1)).exclude(status='REJECTED').count()
+        window = _usage_window(user, now, gate)
+        hourly = window.used
         running = GenerationEvent.objects.filter(status='RUNNING').count()
         waiting = GenerationEvent.objects.filter(status='QUEUED').count()
         quota_key = {'STUDENT':'hourly_student','TEACHER':'hourly_teacher'}.get(user.role)
         if quota_key and hourly >= policy[quota_key]:
-            error = ('AI_QUOTA_EXCEEDED', 'Bạn đã hết hạn mức AI trong một giờ. Vui lòng thử lại sau.', 429)
+            error = ('AI_QUOTA_EXCEEDED', 'Bạn đã dùng hết hạn mức AI của chu kỳ hiện tại. Vui lòng chờ làm mới.', 429)
         elif (running >= policy['concurrent'] or waiting > 0) and waiting >= policy['waiting']:
             error = ('AI_QUEUE_FULL', 'Hàng đợi AI đã đầy. Vui lòng thử lại sau.', 429)
+        if not error:
+            if window.started_at is None:
+                window.started_at = now
+            window.used += 1
+            window.save(update_fields=['started_at', 'used'])
         active = not error and running < policy['concurrent'] and waiting == 0
         event = GenerationEvent.objects.create(user=user, mode=mode,
             status='REJECTED' if error else 'RUNNING' if active else 'QUEUED',
@@ -153,7 +170,7 @@ def gateway_health():
         if len(raw) > 65536:
             raise ValueError('Oversized health')
         value = json.loads(raw)
-        if 'completion_v1' in value.get('capabilities',[]):
+        if 'completion_v1' in value.get('capabilities',[]) and 'legacy_generate_v1' not in value.get('capabilities',[]):
             from .completion_gateway import compute_config
             expected = compute_config(expected)
         if value.get('config') != expected:
@@ -161,7 +178,25 @@ def gateway_health():
         replicas, active = value.get('replicas'), value.get('in_flight')
         if type(value.get('ready')) is not bool or type(replicas) is not int or not 1 <= replicas <= 16 or type(active) is not int or not 0 <= active <= replicas:
             raise ValueError('Invalid health')
-        return dict(status='READY' if value['ready'] else 'DRAINING', replicas=replicas, in_flight=active)
+        result = dict(status='READY' if value['ready'] else 'DRAINING', replicas=replicas, in_flight=active)
+        profiles = value.get('model_profiles')
+        capabilities = value.get('capabilities', [])
+        if isinstance(profiles, list) and 'model_profiles_v1' in capabilities and ('completion_v1' in capabilities or setting('AI_GENERATOR') == 'apps.ai.remote.generate_answer'):
+            result['model_profiles'] = [profile for profile in profiles if profile in ('base_rag', 'tuned_rag')]
+        elif setting('AI_GENERATOR') == 'apps.ai.remote.generate_answer':
+            # Single-adapter notebooks expose identity rather than switchable profiles.
+            serving = value.get('serving', {})
+            identities = serving.get('replicas', []) if isinstance(serving, dict) else []
+            if (isinstance(serving, dict) and serving.get('arm') == 'tuned_rag'
+                    and isinstance(identities, list) and len(identities) == replicas
+                    and all(isinstance(item, dict)
+                            and item.get('arm') == 'tuned_rag'
+                            and item.get('active_adapter') == 'default'
+                            and item.get('tensor_values_match') is True
+                            and item.get('tokenizer_matches_training') is True
+                            for item in identities)):
+                result['model_profiles'] = ['tuned_rag']
+        return result
     except Exception:
         return dict(status='UNAVAILABLE', code='GENERATION_UNAVAILABLE')
 
@@ -204,3 +239,20 @@ def operations_snapshot():
         generation=events.aggregate(recovered_calls=Count('recovered_at'), gateway_calls=Sum('gateway_calls'), mean_generation_ms=Avg('duration_ms'),
                                     input_tokens=Sum('input_tokens'), output_tokens=Sum('output_tokens')),
         gateway=gateway_health())
+
+
+def personal_usage(user):
+    """A shared fixed hour starts only on the first admitted generation step."""
+    with transaction.atomic():
+        gate = _lock()
+        now = timezone.now()
+        policy = limits()
+        key = {'STUDENT': 'hourly_student', 'TEACHER': 'hourly_teacher'}.get(user.role)
+        limit = policy[key] if key else None
+        window = _usage_window(user, now, gate)
+        resets_at = window.started_at + timedelta(hours=1) if window.started_at else None
+        return {'used': window.used, 'limit': limit,
+                'remaining': max(0, limit-window.used) if limit is not None else None,
+                'started_at': window.started_at, 'resets_at': resets_at,
+                'next_release_at': resets_at, 'window_seconds': 3600,
+                'window_type': 'fixed_from_first_use', 'as_of': now}

@@ -1,3 +1,4 @@
+import StatusNotice from '../components/StatusNotice'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Check, CheckCircle2, ChevronDown, Clock3, FileText, GraduationCap, KeyRound, LoaderCircle, Lock, MessageCircle, RefreshCw, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import PublicLayout from '../components/PublicLayout'
@@ -232,7 +233,7 @@ export default function PublicCourseDetailPage({
               </div>
             </div>
           ) : state.error ? (
-            <div className="pc-state-box pc-state-error" role="alert">
+            <StatusNotice variant="error" className="pc-state-box pc-state-error" role="alert">
               <p>{state.error}</p>
               <button
                 type="button"
@@ -242,7 +243,7 @@ export default function PublicCourseDetailPage({
                 <RefreshCw size={16} aria-hidden="true" />
                 Thử tải lại
               </button>
-            </div>
+            </StatusNotice>
           ) : course ? (
             <>
               <a
@@ -292,8 +293,8 @@ export default function PublicCourseDetailPage({
 
                   <section className="pc-detail-block" aria-labelledby="pc-rooms-title">
                     <h2 id="pc-rooms-title">Các lớp công khai đang nhận đăng ký</h2>
-                    {joinError && <div className="error-banner" role="alert" style={{ marginBottom: 14 }}>{joinError}</div>}
-                    {joinNotice && <div className="success-banner" role="status" style={{ marginBottom: 14 }}><Check size={17} />{joinNotice}</div>}
+                    {joinError && <StatusNotice variant="error" className="error-banner" role="alert" style={{ marginBottom: 14 }}>{joinError}</StatusNotice>}
+                    {joinNotice && <StatusNotice className="success-banner" role="status" style={{ marginBottom: 14 }}><Check size={17} />{joinNotice}</StatusNotice>}
                     {classrooms.length > 0 ? (
                       <>
                         <ul className="pc-room-list">

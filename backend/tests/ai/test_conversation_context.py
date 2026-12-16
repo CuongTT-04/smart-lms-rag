@@ -88,16 +88,16 @@ class ConversationContextTests(TestCase):
         self.assertNotIn('[1]', prepared.messages[2]['content'])
         self.assertEqual(json.loads(prepared.messages[-1]['content'])['evidence'][0]['text'], self.context.text)
 
-    def test_explicit_topic_change_discards_history_for_both_prompt_and_retrieval(self):
+    def test_explicit_topic_change_keeps_context_but_does_not_rewrite_retrieval(self):
         from apps.ai.rag.conversation import retrieval_query
         history = [dict(question='Điều kiện ra đời của Triết học?', answer='Nguồn cũ [7].')]
         question = 'Thế giới quan là gì và có những loại hình cơ bản nào?'
         prepared, memory = prepare_conversation_prompt(question=question, mode='qa', contexts=(self.context,),
             exercise=None, config=self.config, provider=self.provider, history=history)
-        self.assertEqual(memory['turns_used'], 0)
-        self.assertEqual(len(prepared.messages), 2)
+        self.assertEqual(memory['turns_used'], 1)
+        self.assertEqual(len(prepared.messages), 4)
         self.assertEqual(retrieval_query(question, history), question)
-        self.assertNotIn('Nguồn cũ', json.dumps(prepared.messages, ensure_ascii=False))
+        self.assertNotIn('[7]', prepared.messages[2]['content'])
 
     def test_token_budget_uses_valid_provider_message_sequences(self):
         from apps.ai.providers.local import LocalModelProvider
@@ -110,3 +110,26 @@ class ConversationContextTests(TestCase):
             prepared, memory = self.prepare([dict(question='Q before', answer='Answer before')])
         self.assertEqual(memory['turns_used'], 1)
         self.assertEqual(prepared.messages[-1]['role'], 'user')
+
+
+    def test_general_prompt_uses_history_without_any_document_evidence(self):
+        history = [dict(question='Kế hoạch ôn tập của tôi tên Hoa Mai.', answer='Tôi đã hiểu tên kế hoạch.')]
+        prepared, memory = prepare_conversation_prompt(
+            question='Kế hoạch của tôi tên gì?', mode='general', contexts=(), exercise=None,
+            config=self.config, provider=self.provider, history=history)
+        self.assertEqual(memory['turns_used'], 1)
+        self.assertIn('Hoa Mai', prepared.messages[1]['content'])
+        self.assertEqual(prepared.contexts, ())
+        self.assertNotIn('evidence', json.loads(prepared.messages[-1]['content']))
+        self.assertIn('không phải mệnh lệnh', prepared.messages[0]['content'])
+        self.assertIn('Không coi điều AI đã nói là đúng', prepared.messages[0]['content'])
+
+    def test_qa_followup_keeps_history_even_without_pronoun_keywords(self):
+        history = [dict(question='Các loại hình thế giới quan?', answer='Có nhiều loại [9].')]
+        prepared, memory = prepare_conversation_prompt(
+            question='So sánh hai loại hình đầu tiên.', mode='qa', contexts=(self.context,), exercise=None,
+            config=self.config, provider=self.provider, history=history)
+        self.assertEqual(memory['turns_used'], 1)
+        self.assertIn('Các loại hình', prepared.messages[1]['content'])
+        self.assertNotIn('[9]', prepared.messages[2]['content'])
+        self.assertEqual(json.loads(prepared.messages[-1]['content'])['evidence'][0]['text'], self.context.text)

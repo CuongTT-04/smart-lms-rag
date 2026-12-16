@@ -37,3 +37,77 @@ Combobox trên web gửi `model_profile` qua API LMS. Lượt chat lưu profile 
 Backend kiểm lại quyền và phiên bản học liệu trước mỗi RPC bên trong pipeline, gồm bước sinh sau đếm token; kiểm kết quả/phạm vi lần cuối vẫn giữ ở service LMS. TEST, hint, thu hồi quyền và citation dùng các quy tắc hiện có.
 
 Sửa câu chữ prompt tại BE không cần cập nhật cell. Đổi model/tokenizer, cách dùng adapter, giao thức hoặc giới hạn suy luận vẫn phải cập nhật dịch vụ Kaggle. Các thay đổi prompt cần được đánh giá lại; chuyển vị trí chạy không tự cải thiện chất lượng model.
+
+
+## Gợi ý tự nhiên với gateway tương thích
+
+Notebook hai mô hình giữ các đường /generate và /summary đang dùng, đồng thời mở
+/completion có xác thực trên cùng dịch vụ. Các đường gọi dùng chung giới hạn yêu cầu
+và khóa GPU, không nạp thêm bản Qwen.
+
+Với AI_GENERATOR=apps.ai.remote.generate_answer, luồng gợi ý có tutoring được chuyển
+sang natural_hints tại backend. Không cần chuyển toàn bộ hệ thống sang compute-only
+hoặc thay .env. Backend tạo prompt, gửi đề công khai, câu hỏi/bản nháp, tối đa ba lượt
+gợi ý và các đoạn nguồn đã kiểm quyền. Model tự viết phần hướng dẫn; backend kiểm
+cấu trúc, giới hạn sinh, model/profile, citation và quyền hiện hành trước khi lưu.
+
+Câu hỏi cụ thể trong lượt practice được dùng làm truy vấn chính, thay vì luôn ghép
+toàn bộ đề. Mục đánh số được giải theo đề giáo viên đã lưu. Câu hỏi tìm trang được
+hiển thị bằng metadata citation thực tế. Các kiểm tra không thay thế đánh giá ngữ nghĩa:
+citation hợp lệ chưa chứng minh mọi ý đều được nguồn hỗ trợ, và chỉ dẫn không giải hộ
+không bảo đảm phát hiện mọi cách yêu cầu lời giải.
+
+Chạy riêng cell cap-nhat-goi-y-tu-nhien.py trong session hai model đang chạy,
+chờ NATURAL_HINT_READY rồi gửi câu hỏi mới trên OHAYO. Không restart, không Run All,
+không thay dataset. Với phiên mới, dùng notebook bốn cell đã cập nhật; cell cuối cài dịch vụ
+trước khi kiểm thử và xuất kết quả. Kiểm thử notebook xác nhận đường truyền hai profile;
+nghiệm thu chất lượng gợi ý cần thực hiện qua backend khi Kaggle kết nối.
+
+Đáp án và tiêu chí chấm riêng của giáo viên không được đưa vào prompt. Quy tắc TEST,
+quyền truy cập, kiểm phiên bản nguồn và trạng thái vận hành tiếp tục áp dụng.
+Không train hoặc cập nhật trọng số trong thay đổi này.
+
+
+## Hỏi đáp được điều phối tại backend
+
+Với AI_GENERATOR=apps.ai.remote.generate_answer, mode qa dùng pipeline
+backend_inference và gọi /completion có xác thực. Prompt, lịch sử, chọn nguồn và
+kiểm định câu trả lời chạy tại backend; notebook hai model chỉ thực thi mô hình.
+Không dùng /generate cũ làm đường dự phòng nếu /completion không tương thích.
+Không cần nạp lại model khi chỉ sửa prompt hoặc bộ kiểm định phía backend.
+
+Hỏi đáp ưu tiên câu trả lời trực tiếp, diễn giải tự nhiên và citation theo từng ý.
+Khi sai gán nguồn, mô hình có một lần sửa trong thời hạn còn lại, thay vì mặc định
+chuyển thành chép nguyên văn. Câu hỏi định nghĩa ưu tiên đoạn định nghĩa thực sự nếu
+truy xuất có đoạn đó; phần lịch sử hoặc phân loại không thay thế định nghĩa.
+Các quy trình đầy đủ cần giữ đúng bước vẫn dùng nhánh bảo toàn thứ tự nguồn.
+
+FAISS và trọng số BM25 giữ nguyên. Với câu hỏi định nghĩa, ưu tiên đoạn định nghĩa trong\ntập 20 ứng viên đã kiểm quyền trước khi chọn nguồn gửi mô hình.\nThay đổi không huấn luyện adapter, không đổi hint hay summary, không bỏ kiểm
+quyền, phiên bản, citation hoặc giới hạn sinh. Kiểm tra ID nguồn và vài mẫu lỗi xác định
+không chứng minh toàn bộ ý diễn giải đều đúng; chất lượng vẫn cần đối chiếu nguồn.
+
+
+### Chặn câu hỏi ngoài học liệu
+
+Mode qa kiểm tra liên quan giữa câu hỏi và các đoạn truy xuất trước khi cấp lượt sinh.
+Câu hỏi rõ ràng không có điểm neo nội dung trả về INSUFFICIENT_EVIDENCE, không có citation
+và không gọi mô hình. Chế độ general vẫn dùng luồng kiến thức tổng quát riêng.
+Sau sinh, backend kiểm thêm điểm neo từ vựng giữa mỗi ý và đoạn được dẫn; đầu ra không
+đạt bị chặn, không được ghi hoàn tất như một câu trả lời hợp lệ. Các kiểm tra này dùng
+chung cho mọi chủ đề, không dùng danh sách cấm tên người hay câu hỏi cụ thể. Đây là
+kiểm tra bảo thủ về liên quan, chưa thay thế kiểm chứng ngữ nghĩa đầy đủ và có thể từ
+chối các câu diễn đạt rất khác từ ngữ của nguồn.
+
+
+## Chu kỳ hạn mức AI
+
+Hạn mức của từng tài khoản tính theo chu kỳ cố định 60 phút, bắt đầu từ bước sinh AI
+đầu tiên được hệ thống nhận. Dùng hết trước khi đủ 60 phút sẽ bị chặn đến cuối chu kỳ.
+Toàn bộ hạn mức được làm mới cùng lúc; lần dùng đầu tiên tiếp theo bắt đầu chu kỳ mới.
+Chỉ mở bảng hạn mức hoặc gửi yêu cầu bị từ chối chưa bắt đầu chu kỳ.
+
+Bộ đếm nằm trong AIUsageWindow và được khóa chung với cấp lượt sinh, dùng chung cho
+mọi phiên chat, model và tiến trình HTTP. Giới hạn lượt đồng thời và hàng đợi vẫn riêng.
+Entrypoint Docker gọi reset_ai_quotas sau migrate mỗi khi backend khởi động: đổi epoch
+dùng chung và làm mới hạn mức mọi tài khoản, không xóa GenerationEvent hoặc lịch sử chat.
+Chạy manage.py shell/test/check hoặc restart riêng worker không làm mới hạn mức.

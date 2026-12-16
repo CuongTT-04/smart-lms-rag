@@ -1,3 +1,4 @@
+import StatusNotice from '../components/StatusNotice'
 import { useEffect, useState } from 'react'
 import { ArrowRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, RefreshCw, SearchX, ShieldCheck, UserRound, X } from 'lucide-react'
 import PublicCourseSearchBar from '../components/PublicCourseSearchBar'
@@ -160,7 +161,7 @@ export default function PublicCoursesPage({
               ))}
             </div>
           ) : catalog.error ? (
-            <div className="pc-state-box pc-state-error" role="alert">
+            <StatusNotice variant="error" className="pc-state-box pc-state-error" role="alert">
               <p>{catalog.error}</p>
               <button
                 type="button"
@@ -170,7 +171,7 @@ export default function PublicCoursesPage({
                 <RefreshCw size={16} aria-hidden="true" />
                 Thử tải lại
               </button>
-            </div>
+            </StatusNotice>
           ) : catalog.rows.length === 0 ? (
             <div className="pc-state-box">
               <span className="pc-state-icon" aria-hidden="true"><SearchX size={28} /></span>

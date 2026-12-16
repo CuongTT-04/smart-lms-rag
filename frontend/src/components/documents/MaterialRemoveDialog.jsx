@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Trash2 } from 'lucide-react'
@@ -23,7 +24,7 @@ export default function MaterialRemoveDialog({ title, pending, error, onCancel, 
       <div className="material-remove-icon"><Trash2 size={26} /></div>
       <h2 id={heading}>{headingText}</h2>
       <p id={description}>{descriptionText || <>Bạn muốn gỡ học liệu <strong>{title}</strong>? Học viên sẽ không còn truy cập được học liệu này.</>}</p>
-      {error && <p className="error-banner" role="alert">{error}</p>}
+      {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
       <div className="material-remove-actions">
         <button type="button" className="outline-button" disabled={pending} onClick={onCancel}>Hủy</button>
         <button type="button" className="material-danger-button" disabled={pending} onClick={onConfirm}>{pending ? pendingText : confirmText}</button>

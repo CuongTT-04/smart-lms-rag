@@ -38,7 +38,7 @@ class AssessmentInput(StrictRequestSerializer):
     mode = serializers.ChoiceField(choices=['PRACTICE', 'TEST'])
     questions = AssessmentQuestionInput(many=True, required=False, default=list, max_length=100)
     hint = serializers.CharField(max_length=5000, allow_blank=True, required=False, default='')
-    duration_seconds = serializers.IntegerField(min_value=60, max_value=14400, required=False, default=1800)
+    duration_seconds = serializers.IntegerField(min_value=60, max_value=14400, required=False, default=1800, allow_null=True)
     due_at = serializers.DateTimeField()
     is_published = serializers.BooleanField(required=False)
     results_published = serializers.BooleanField(required=False)
@@ -52,6 +52,8 @@ class AssessmentInput(StrictRequestSerializer):
     def validate(self, data):
         kind = data.get('kind', getattr(self.instance, 'kind', None))
         questions = data.get('questions', getattr(self.instance, 'questions', []))
+        if kind == 'QUIZ' and data.get('mode', getattr(self.instance, 'mode', None)) == 'TEST' and data.get('duration_seconds', getattr(self.instance, 'duration_seconds', 1800)) is None:
+            raise serializers.ValidationError({'duration_seconds': 'Bài kiểm tra phải có thời lượng.'})
         if kind == 'QUIZ' and not questions:
             raise serializers.ValidationError('Quiz cần ít nhất một câu hỏi.')
         if kind == 'TEXT' and questions:
@@ -67,6 +69,7 @@ class StartInput(StrictRequestSerializer):
 
 
 class DraftInput(StrictRequestSerializer):
+    timer_action = serializers.ChoiceField(choices=["pause", "resume", "heartbeat"], required=False)
     revision = serializers.IntegerField(min_value=0)
     answers = serializers.DictField(child=serializers.JSONField(), required=False)
     text = serializers.CharField(max_length=50000, allow_blank=True, required=False)

@@ -1,3 +1,4 @@
+import StatusNotice from '../StatusNotice'
 import { useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Flag } from 'lucide-react'
@@ -31,7 +32,7 @@ export default function LessonReportDialog({ onCancel, onSubmit }) {
       <form onSubmit={send}>
         <label>Lý do<input value={reason} maxLength={300} required disabled={pending} onChange={(event) => setReason(event.target.value)} /></label>
         <label>Ý kiến của bạn<textarea value={opinion} maxLength={3000} disabled={pending} onChange={(event) => setOpinion(event.target.value)} /></label>
-        {error && <p className="error-banner" role="alert">{error}</p>}
+        {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
         <div className="material-remove-actions"><button type="submit" className="solid-button" disabled={pending || !reason.trim()}>{pending ? 'Đang gửi…' : 'Gửi'}</button><button type="button" className="outline-button" disabled={pending} onClick={onCancel}>Hủy</button></div>
       </form>
     </section>

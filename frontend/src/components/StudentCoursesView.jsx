@@ -1,3 +1,4 @@
+import StatusNotice from './StatusNotice'
 import { useRef, useState } from 'react'
 import CustomSelect from './CustomSelect'
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, DoorOpen, GraduationCap, LoaderCircle, RefreshCw, Search } from 'lucide-react'
@@ -36,7 +37,7 @@ export default function StudentCoursesView({ courses, search, setSearch, onOpen,
   }
   return <section className="my-courses-workspace" aria-labelledby="student-courses-title">
     <header className="join-heading"><div className="join-title"><BookOpen size={25} aria-hidden="true" /><h1 id="student-courses-title">Khóa học của tôi</h1></div><div className="my-courses-actions"><button className="outline-button join-refresh" type="button" title="Làm mới khóa học" aria-label="Làm mới khóa học" disabled={pending} onClick={refresh}>{pending ? <LoaderCircle size={17} className="spin" /> : <RefreshCw size={17} />} Làm mới</button><button className="solid-button" type="button" onClick={onJoin}><DoorOpen size={18} /> Tham gia lớp</button></div></header>
-    {error && <div className="error-banner join-feedback" role="alert">{error}</div>}
+    {error && <StatusNotice variant="error" className="error-banner join-feedback" role="alert">{error}</StatusNotice>}
     <div className="join-tabs" role="tablist" aria-label="Trạng thái khóa học">{tabs.map(({ id, label, count }, index) => <button type="button" key={id} id={`courses-tab-${id}`} ref={(node) => { tabRefs.current[index] = node }} role="tab" aria-selected={filter === id} aria-controls="courses-list-panel" tabIndex={filter === id ? 0 : -1} onClick={() => selectTab(id)} onKeyDown={(event) => {
       const target = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null
       if (target === null) return

@@ -95,7 +95,7 @@ def serialize_turn(turn):
             result['rating'] = turn.feedback.rating
         except ChatResponseRecord.DoesNotExist:
             result['rating'] = None
-    return dict(id=str(turn.pk), position=turn.position, question=turn.question, model_profile=turn.model_profile, status=turn.status,
+    return dict(id=str(turn.pk), position=turn.position, question=turn.question, mode=turn.mode, model_profile=turn.model_profile, status=turn.status,
         result=result, error=dict(code=turn.error_code, message=turn.error_message) if turn.status=='FAILED' else None,
         created_at=turn.created_at.isoformat())
 
@@ -132,20 +132,20 @@ def expire_turns(conversation):
         lease_token=None, updated_at=timezone.now())
 
 
-def claim_turn(conversation, question, client_message_id, model_profile='tuned_rag'):
+def claim_turn(conversation, question, client_message_id, model_profile='tuned_rag', mode='qa'):
     with transaction.atomic():
         locked = ChatConversation.objects.select_for_update().get(pk=conversation.pk)
         expire_turns(locked)
         previous = locked.turns.filter(client_message_id=client_message_id).first()
         if previous:
-            if previous.question != question or (previous.model_profile or 'tuned_rag') != model_profile:
+            if previous.question != question or (previous.model_profile or 'tuned_rag') != model_profile or previous.mode != mode:
                 raise DocumentError('MESSAGE_CONFLICT', 'Mã lượt hỏi đã được dùng cho nội dung khác.', 409)
             return previous, True
         if locked.turns.filter(status='PENDING').exists():
             raise DocumentError('CONVERSATION_BUSY', 'Phiên chat đang xử lý một câu hỏi. Vui lòng đợi.', 409)
         position = max(locked.next_position, (locked.turns.aggregate(last=Max('position'))['last'] or 0)+1)
         turn = ChatTurn.objects.create(conversation=locked, client_message_id=client_message_id,
-            position=position, question=question, model_profile=model_profile, status='PENDING', lease_token=uuid4(),
+            position=position, question=question, mode=mode, model_profile=model_profile, status='PENDING', lease_token=uuid4(),
             lease_expires_at=timezone.now()+timedelta(seconds=LEASE_SECONDS))
         if position == 1:
             locked.title = ' '.join(question.split())[:80]
@@ -168,7 +168,7 @@ def send_conversation(*, user, data):
             raise unavailable()
     if data.get('document_ids') is not None and [str(x) for x in data['document_ids']] != [str(conversation.document_id)]:
         raise unavailable()
-    turn, replay = claim_turn(conversation, data['question'], data['client_message_id'], data.get('model_profile','tuned_rag'))
+    turn, replay = claim_turn(conversation, data['question'], data['client_message_id'], data.get('model_profile','tuned_rag'), data.get('mode','qa'))
     if replay:
         if turn.status == 'PENDING':
             return dict(status='PENDING', conversation_id=str(conversation.pk), turn_id=str(turn.pk)), 202
@@ -177,7 +177,7 @@ def send_conversation(*, user, data):
         owned_conversation(user, conversation.pk)
         return serialize_turn(turn)['result'], 200
     from .rag.conversation import needs_history
-    previous = list(conversation.turns.filter(position__lt=turn.position).order_by('-position')[:4])
+    previous = list(conversation.turns.filter(position__lt=turn.position, mode=turn.mode).order_by('-position')[:4])
     history = []
     for row in reversed(previous):
         if row.status == 'COMPLETED':
@@ -190,9 +190,9 @@ def send_conversation(*, user, data):
                 answer='Lượt này chưa có câu trả lời hợp lệ. Câu hỏi chỉ dùng để xác định chủ đề; không phải căn cứ.'))
     selector = dict(course_id=str(conversation.course_id), classroom_id=str(conversation.classroom_id) if conversation.classroom_id else None,
         session_id=str(conversation.classroom_session_id) if conversation.classroom_session_id else None,
-        document_ids=[str(conversation.document_id)], question=turn.question, mode='qa', model_profile=turn.model_profile or 'tuned_rag')
+        document_ids=[str(conversation.document_id)] if turn.mode == 'qa' else None, question=turn.question, mode=turn.mode, model_profile=turn.model_profile or 'tuned_rag')
     try:
-        if not history and re.match(r'^\s*(?:nó|chúng(?!\s+(?:ta|tôi)\b)|(?:khối|bộ phận|đối tượng|ý|cái)\s+(?:đó|ấy))\b',
+        if turn.mode == 'qa' and not history and re.match(r'^\s*(?:nó|chúng(?!\s+(?:ta|tôi)\b)|(?:khối|bộ phận|đối tượng|ý|cái)\s+(?:đó|ấy))\b',
                                     turn.question, re.I):
             raise DocumentError('CONTEXT_REQUIRED',
                 'Chưa xác định được đối tượng bạn đang hỏi. Hãy nêu rõ tên bộ phận hoặc chủ đề trong câu hỏi.', 400)

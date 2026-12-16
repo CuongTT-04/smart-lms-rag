@@ -7,6 +7,14 @@ from django.db import models
 class GenerationGate(models.Model):
     """One short SQL lock shared by all HTTP workers; never locked during inference."""
     id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    quota_epoch = models.UUIDField(default=uuid4, editable=False)
+
+
+class AIUsageWindow(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, primary_key=True)
+    epoch = models.UUIDField()
+    started_at = models.DateTimeField(null=True, blank=True)
+    used = models.PositiveIntegerField(default=0)
 
 
 class AIUsagePolicy(models.Model):
@@ -21,6 +29,16 @@ class AIUsagePolicy(models.Model):
         constraints = [models.CheckConstraint(condition=models.Q(id=1), name='ai_policy_singleton'),
             models.CheckConstraint(condition=models.Q(hourly_student__gte=1,hourly_student__lte=10000), name='ai_policy_student_range'),
             models.CheckConstraint(condition=models.Q(hourly_teacher__gte=1,hourly_teacher__lte=10000), name='ai_policy_teacher_range')]
+
+
+class AIModel(models.Model):
+    profile = models.SlugField(max_length=32, primary_key=True)
+    display_name = models.CharField(max_length=100)
+    enabled = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'profile']
 
 
 class GenerationEvent(models.Model):
@@ -66,6 +84,7 @@ class ChatTurn(models.Model):
     client_message_id = models.UUIDField()
     position = models.PositiveIntegerField()
     question = models.TextField()
+    mode = models.CharField(max_length=7, default='qa', choices=[('qa', 'Hỏi đáp'), ('general', 'Kiến thức tổng quát')])
     model_profile = models.CharField(max_length=12, blank=True, default='', choices=[('base_rag','Base RAG'),('tuned_rag','Noob 1.0')])
     status = models.CharField(max_length=9, choices=[(s, s) for s in ('PENDING', 'COMPLETED', 'FAILED')])
     result = models.JSONField(null=True, blank=True)

@@ -29,7 +29,45 @@ def finalize(attempt, automatic=False):
     refresh_classroom_progress(classroom_id=assessment.session.classroom_id)
 
 
+# The short lease also stops charging time if the browser disappears without a pause request.
+PRACTICE_TIMER_LEASE = 25
+
+
+def practice_timed(attempt):
+    a = attempt.assessment
+    return a.kind == 'QUIZ' and a.mode == 'PRACTICE' and a.duration_seconds is not None
+
+
+def practice_remaining(attempt, now=None):
+    now = now or timezone.now()
+    remaining = attempt.remaining_seconds
+    if remaining is None:
+        remaining = max(0, min(attempt.assessment.duration_seconds, (attempt.expires_at - now).total_seconds()))
+    if attempt.timer_updated_at:
+        remaining -= min(PRACTICE_TIMER_LEASE, max(0, (now - attempt.timer_updated_at).total_seconds()))
+    return max(0, remaining)
+
+
+def update_practice_timer(attempt, action):
+    now = timezone.now()
+    attempt.remaining_seconds = practice_remaining(attempt, now)
+    running = action == 'resume' or (action == 'heartbeat' and attempt.timer_updated_at is not None)
+    attempt.timer_updated_at = now if running else None
+    attempt.expires_at = min(attempt.assessment.due_at, now + timedelta(seconds=attempt.remaining_seconds)) if running else attempt.assessment.due_at
+    attempt.save(update_fields=['remaining_seconds', 'timer_updated_at', 'expires_at'])
+
+
 def expire(attempt):
+    if practice_timed(attempt) and attempt.status == 'DRAFT':
+        now = timezone.now()
+        if now >= attempt.assessment.due_at or practice_remaining(attempt, now) <= 0:
+            # Finalization uses the actual time limit, even if a paused attempt's expires_at is the due date.
+            if attempt.timer_updated_at:
+                attempt.expires_at = min(attempt.assessment.due_at, attempt.timer_updated_at + timedelta(seconds=attempt.remaining_seconds or 0))
+            finalize(attempt, automatic=True)
+        elif attempt.timer_updated_at and (now - attempt.timer_updated_at).total_seconds() >= PRACTICE_TIMER_LEASE:
+            update_practice_timer(attempt, 'pause')
+        return
     if attempt.assessment.kind == 'QUIZ' and attempt.status == 'DRAFT' and timezone.now() >= min(attempt.expires_at, attempt.assessment.due_at):
         finalize(attempt, automatic=True)
 
@@ -43,6 +81,8 @@ def start_attempt(assessment, student, values):
         if active.status == 'DRAFT':
             if assessment.mode == 'TEST' and not values['fullscreen']:
                 raise ValidationError('Cần vào toàn màn hình trước khi tiếp tục bài kiểm tra.')
+            if practice_timed(active):
+                update_practice_timer(active, 'resume')
             return active
     same = previous.filter(request_id=values['request_id']).first()
     if same:
@@ -54,11 +94,13 @@ def start_attempt(assessment, student, values):
             raise ValidationError('Bài kiểm tra chỉ cho phép một lượt làm/nộp.')
         if not values['fullscreen']:
             raise ValidationError('Cần vào toàn màn hình trước khi bắt đầu bài kiểm tra.')
-    expires = min(assessment.due_at, now + timedelta(seconds=assessment.duration_seconds)) if assessment.kind == 'QUIZ' else assessment.due_at
+    expires = min(assessment.due_at, now + timedelta(seconds=assessment.duration_seconds)) if assessment.kind == 'QUIZ' and assessment.duration_seconds is not None else assessment.due_at
     latest = previous.first()
     copied = {}
     if latest and assessment.kind == 'TEXT' and assessment.mode == 'PRACTICE':
         copied = {'text': latest.text, 'file': latest.file.name, 'file_name': latest.file_name, 'file_type': latest.file_type}
+    if assessment.kind == 'QUIZ' and assessment.mode == 'PRACTICE' and assessment.duration_seconds is not None:
+        copied.update(remaining_seconds=assessment.duration_seconds, timer_updated_at=now)
     return AssessmentAttempt.objects.create(assessment=assessment, student=student, request_id=values['request_id'], number=(latest.number if latest else 0)+1, expires_at=expires, **copied)
 
 
@@ -130,6 +172,10 @@ def save_draft(attempt, values):
             attempt.file_type = content_type
         if attempt.file and attempt.text.strip():
             raise ValidationError('Chọn văn bản hoặc một tệp, không gửi cả hai.')
+    if values.get('timer_action'):
+        if not practice_timed(attempt):
+            raise ValidationError('Chỉ tạm dừng đồng hồ cho trắc nghiệm ôn tập có thời lượng.')
+        update_practice_timer(attempt, values['timer_action'])
     attempt.revision += 1
     try:
         attempt.save()
@@ -192,6 +238,12 @@ def attempt_output(attempt, manager=False):
               'feedback': attempt.feedback if visible else '', 'grade_published': attempt.grade_published,
               'graded': attempt.score is not None if visible else False, 'server_now': timezone.now(),
               'questions': question_output(assessment, manager, solutions), 'violation_count': attempt.events.count()}
+    if practice_timed(attempt) and attempt.status == 'DRAFT':
+        now = timezone.now()
+        remaining = practice_remaining(attempt, now)
+        paused = attempt.timer_updated_at is None
+        result.update(remaining_seconds=remaining, timer_paused=paused,
+                      expires_at=assessment.due_at if paused else min(assessment.due_at, now + timedelta(seconds=remaining)))
     if manager:
         result.update(student_id=str(attempt.student_id), student_name=attempt.student.full_name or attempt.student.username,
                       moderation_note=attempt.moderation_note,
