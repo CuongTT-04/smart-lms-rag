@@ -3,6 +3,7 @@ import uuid
 import tempfile
 from datetime import timedelta
 from io import BytesIO
+from unittest.mock import patch
 from zipfile import ZipFile
 from django.test import TestCase
 from django.test import override_settings
@@ -150,8 +151,43 @@ class AssessmentTests(TestCase):
         self.assertEqual(second['number'], 2)
         self.assertEqual(self.learner.post(self.detail + 'assistance/', {}, format='json').status_code, 200)
 
+    def test_disabled_practice_keeps_teacher_hints_and_blocks_both_ai_routes(self):
+        question_id = str(uuid.uuid4())
+        created = self.create(ai_allowed=False, hint='Đọc chương 1', questions=[{
+            'id': question_id, 'prompt': 'Chọn A', 'hint': 'Xem kiến thức A', 'correct_id': 'a',
+            'choices': [{'id': 'a', 'text': 'A'}, {'id': 'b', 'text': 'B'}],
+        }])
+        self.assertIs(created['ai_allowed'], False)
+        self.assertIs(self.learner.get(self.detail).json()['ai_allowed'], False)
+        url = self.detail + 'assistance/'
+        hints = self.learner.post(url, {'question_id': question_id}, format='json').json()
+        self.assertEqual((hints['hint'], hints['question_hint']), ('Đọc chương 1', 'Xem kiến thức A'))
+        self.assertIs(hints['ai_available'], False)
+        self.assertIsNone(hints['ai_request'])
+        with patch('apps.ai.services.get_runtime') as runtime:
+            for payload in ({'question': 'Xin gợi ý'}, {'hint_action': 'initial'}):
+                response = self.learner.post(url, {'question_id': question_id, **payload}, format='json')
+                self.assertEqual(response.status_code, 403, response.content)
+            response = self.learner.post('/api/ai/chat/', {
+                'course_id': str(self.course.pk), 'classroom_id': str(self.room.pk),
+                'session_id': str(self.session.pk), 'mode': 'hint', 'assessment_id': created['id'],
+                'question_id': question_id, 'question': 'Xin gợi ý cho câu này',
+            }, format='json')
+            self.assertEqual(response.status_code, 403, response.content)
+            self.assertEqual(response.json()['code'], 'AI_NOT_ALLOWED')
+            runtime.assert_not_called()
+
+    def test_practice_ai_defaults_on_and_teacher_can_change_it_before_attempts(self):
+        self.assertIs(self.create(kind='TEXT', questions=[])['ai_allowed'], True)
+        for allowed in (False, True, False):
+            response = self.teacher.patch(self.detail, {'ai_allowed': allowed}, format='json')
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertIs(self.learner.get(self.detail).json()['ai_allowed'], allowed)
+        self.start()
+        self.assertEqual(self.teacher.patch(self.detail, {'ai_allowed': True}, format='json').status_code, 400)
+
     def test_test_mode_single_attempt_confirmation_and_warning_only(self):
-        self.create(mode='TEST', kind='TEXT', questions=[])
+        self.assertIs(self.create(mode='TEST', kind='TEXT', questions=[], ai_allowed=True)['ai_allowed'], False)
         self.assertEqual(self.learner.post(self.detail + 'start/', {'request_id': str(uuid.uuid4())}, format='json').status_code, 400)
         attempt = self.start(fullscreen=True)
         self.assertEqual(self.save(text='Bài làm').status_code, 200)

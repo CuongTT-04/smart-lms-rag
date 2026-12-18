@@ -61,6 +61,12 @@ def resolve_scope(user,course_id,classroom_id=None,session_id=None,document_ids=
             if document.session.is_draft and not preview:
                 if document_ids is not None and strict_document_ids:raise unavailable()
                 continue
+        if not document.ai_allowed:
+            if document_ids is not None and strict_document_ids:
+                if not preview and not document.is_published:
+                    raise unavailable()
+                raise DocumentError('DOCUMENT_AI_DISABLED', 'Giáo viên đã thu hồi quyền sử dụng học liệu này của Ayo.', 403)
+            continue
         version=document.published_version if document.is_published else None
         if preview:
             # No implicit arbitrary "latest" version: explicit active source or published source only.
@@ -85,7 +91,7 @@ def verify_citation_access(user, *, document_id, version_id, page_number=None, s
     try:
         document = KnowledgeDocument.objects.select_related(
             'course', 'session__classroom', 'published_version', 'active_version',
-        ).get(pk=doc_pk, removed_at__isnull=True)
+        ).get(pk=doc_pk, removed_at__isnull=True, ai_allowed=True)
     except KnowledgeDocument.DoesNotExist as exc:
         raise unavailable() from exc
     require_access(user, document.course)

@@ -17,6 +17,7 @@ class KnowledgeDocument(DocumentBase):
     material_policy=models.CharField(max_length=20,choices=[("PROTECTED","Protected"),("PUBLIC_DOWNLOAD","Public download")],default="PROTECTED")
     policy_revision=models.PositiveIntegerField(default=1)
     is_published=models.BooleanField(default=False)
+    ai_allowed=models.BooleanField(default=True)
     active_version=models.ForeignKey("DocumentVersion",null=True,blank=True,on_delete=models.PROTECT,related_name="active_for_documents")
     published_version=models.ForeignKey("DocumentVersion",null=True,blank=True,on_delete=models.PROTECT,related_name="published_for_documents")
     removed_at=models.DateTimeField(null=True,blank=True)

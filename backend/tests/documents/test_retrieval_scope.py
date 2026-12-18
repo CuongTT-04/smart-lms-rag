@@ -2,10 +2,12 @@ from common.testing import approved_teacher
 from django.test import TestCase
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from rest_framework.test import APIClient
 from apps.courses.models import Course,CourseMember,Classroom,ClassroomSession,Enrollment
 from apps.documents.models import KnowledgeDocument,DocumentVersion
 from apps.documents.exceptions import DocumentError
-from apps.documents.retrieval_scope import resolve_scope
+from apps.documents.retrieval_scope import resolve_scope, verify_citation_access
+from apps.documents.retrieval_adapter import live_scope
 
 
 class ScopeFixture(TestCase):
@@ -26,6 +28,43 @@ class ScopeFixture(TestCase):
 
 
 class ScopeTests(ScopeFixture):
+    def test_teacher_can_revoke_one_source_and_restore_it_without_reindexing(self):
+        client = APIClient()
+        url = f'/api/documents/{self.doc.pk}/ai-access/'
+        selection = dict(course_id=str(self.course.pk), session_id=str(self.session.pk))
+        previous = resolve_scope(self.student, **selection, document_ids=[str(self.doc.pk)])
+        client.force_authenticate(self.student)
+        self.assertEqual(client.patch(url, {'ai_allowed': False}, format='json').status_code, 404)
+        client.force_authenticate(self.owner)
+        for bad in ({}, {'ai_allowed': 'false'}, {'ai_allowed': False, 'is_published': False}):
+            self.assertEqual(client.patch(url, bad, format='json').status_code, 400)
+        for _ in range(2):
+            response = client.patch(url, {'ai_allowed': False}, format='json')
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertIs(response.json()['ai_allowed'], False)
+        for mode in ('qa', 'hint'):
+            self.assertEqual(resolve_scope(self.student, **selection, mode=mode).allowed_version_ids, ())
+        with self.assertRaises(DocumentError) as changed:
+            live_scope(self.student, previous)
+        self.assertEqual(changed.exception.code, 'SCOPE_CHANGED')
+        with self.assertRaises(DocumentError):
+            verify_citation_access(self.student, document_id=self.doc.pk, version_id=self.version.pk)
+        client.force_authenticate(self.student)
+        row = client.get(f'/api/courses/{self.course.pk}/documents/').json()['results'][0]
+        self.assertIs(row['ai_allowed'], False)
+        self.assertIs(row['is_published'], True)
+        for path, data in (
+            ('conversations', {'document_id': str(self.doc.pk)}),
+            ('chat', {'mode': 'qa', 'question': 'Nội dung chính?', 'document_ids': [str(self.doc.pk)]}),
+            ('chat', {'mode': 'summary', 'question': 'Tóm tắt', 'document_ids': [str(self.doc.pk)]}),
+        ):
+            response = client.post(f'/api/ai/{path}/', {**selection, **data}, format='json')
+            self.assertEqual(response.status_code, 403, response.content)
+            self.assertEqual(response.json()['code'], 'DOCUMENT_AI_DISABLED')
+        client.force_authenticate(self.owner)
+        self.assertEqual(client.patch(url, {'ai_allowed': True}, format='json').status_code, 200)
+        self.assertEqual(live_scope(self.student, previous), previous)
+
     def test_explicit_processing_or_failed_source_is_not_empty_evidence(self):
         for status in ('QUEUED', 'PROCESSING', 'FAILED'):
             with self.subTest(status=status):

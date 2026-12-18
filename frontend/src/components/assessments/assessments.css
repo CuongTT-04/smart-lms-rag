@@ -15,6 +15,7 @@
 .assessment-form textarea, .assessment-text-work textarea { resize: vertical; }
 .assessment-form input[type=radio], .assessment-form input[type=checkbox], .assessment-choice input { accent-color: #285e43; flex-shrink: 0; }
 .assessment-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.assessment-form-grid > label:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .assessment-policy, .assessment-notice { border: 1px solid #d2e2d8; background: #eaf3ed; border-radius: 8px; padding: 14px 16px; font-size: 14px; line-height: 1.7; }
 .assessment-notice { color: #4e6e60; border-color: #d2e1da; background: #f0f5f2; }
 .assessment-notice[data-variant="success"] { color: #2c674c; border-color: #cde0d4; background: #edf7f1; }

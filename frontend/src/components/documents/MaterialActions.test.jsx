@@ -22,6 +22,7 @@ it('changes policy only through the material setting with its revision',async()=
 it('does not expose management or download controls to protected students',()=>{
   render(<MaterialActions document={{...row,is_published:true}} onUpdated={vi.fn()} onRemoved={vi.fn()} />)
   expect(screen.queryByRole('button',{name:'Gỡ học liệu'})).not.toBeInTheDocument()
+  expect(screen.queryByRole('button',{name:'Thu hồi quyền AI'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button',{name:'Cho phép tải bản sạch'})).not.toBeInTheDocument()
   expect(screen.queryByRole('button',{name:'Tải PDF'})).not.toBeInTheDocument()
 })

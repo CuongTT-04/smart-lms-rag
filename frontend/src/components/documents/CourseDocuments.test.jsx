@@ -1,12 +1,39 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-vi.mock('../../services/document.service', () => ({ listDocuments:vi.fn(), uploadDocument:vi.fn(), documentStatus:vi.fn(), retryDocument:vi.fn(), documentExtraction:vi.fn() }))
-import { listDocuments, uploadDocument, retryDocument, documentStatus, documentExtraction } from '../../services/document.service'
+vi.mock('../../services/document.service', () => ({ listDocuments:vi.fn(), uploadDocument:vi.fn(), documentStatus:vi.fn(), retryDocument:vi.fn(), documentExtraction:vi.fn(), changeDocumentAiAccess:vi.fn() }))
+import { listDocuments, uploadDocument, retryDocument, documentStatus, documentExtraction, changeDocumentAiAccess } from '../../services/document.service'
 import CourseDocuments from './CourseDocuments'
 
 describe('course materials', () => {
   beforeEach(() => { vi.clearAllMocks();listDocuments.mockResolvedValue([]) })
+  it('revokes and restores AI access without unpublishing or disabling PDF controls', async () => {
+    const user = userEvent.setup()
+    listDocuments.mockResolvedValue([{document_id:'d1',title:'CPU',version_id:'v1',is_published:true,
+      extraction_status:'READY',watermark_status:'READY',rag_ready:true,ai_allowed:true}])
+    changeDocumentAiAccess.mockImplementation(async (id, allowed) => ({document_id:id,ai_allowed:allowed}))
+    render(<CourseDocuments courseId="course" canManage />)
+    expect(await screen.findByText('Sẵn sàng cho trợ lý AI')).toBeVisible()
+    await user.click(screen.getByRole('button',{name:'Thu hồi quyền AI'}))
+    expect(changeDocumentAiAccess).toHaveBeenCalledWith('d1',false)
+    expect(screen.queryByText('Sẵn sàng cho trợ lý AI')).not.toBeInTheDocument()
+    expect(screen.getByText(/Đã thu hồi quyền sử dụng học liệu/)).toBeVisible()
+    for (const name of ['Xem PDF','Thu hồi công bố','Cho phép tải bản sạch']) {
+      expect(screen.getByRole('button',{name})).toBeEnabled()
+    }
+    await user.click(screen.getByRole('button',{name:'Cho phép AI'}))
+    expect(changeDocumentAiAccess).toHaveBeenLastCalledWith('d1',true)
+    expect(screen.getByText('Sẵn sàng cho trợ lý AI')).toBeVisible()
+  })
+  it('keeps the saved AI setting when the change fails', async () => {
+    listDocuments.mockResolvedValue([{document_id:'d1',title:'CPU',ai_allowed:false,rag_ready:true}])
+    changeDocumentAiAccess.mockRejectedValueOnce({status:503})
+    render(<CourseDocuments courseId="course" canManage />)
+    await userEvent.click(await screen.findByRole('button',{name:'Cho phép AI'}))
+    expect(screen.getByRole('alert')).toBeVisible()
+    expect(screen.getByRole('button',{name:'Cho phép AI'})).toBeEnabled()
+    expect(screen.queryByText('Sẵn sàng cho trợ lý AI')).not.toBeInTheDocument()
+  })
   it('keeps polling a retryable indexing failure until AI is ready', async () => {
     vi.useFakeTimers()
     try {

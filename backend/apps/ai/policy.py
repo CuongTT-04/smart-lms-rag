@@ -44,8 +44,8 @@ def enforce_chat_policy(user, data):
         data.get('classroom_id') and str(assessment.session.classroom_id) != str(data['classroom_id'])):
         raise DocumentError('NOT_FOUND', 'Bài tập không thuộc phạm vi đã chọn.', 404)
     resolve_scope(user, data['course_id'], session_id=assessment.session_id, mode='hint')
-    if assessment.mode != 'PRACTICE':
-        raise DocumentError('AI_NOT_ALLOWED', 'Chỉ hỗ trợ gợi ý cho bài ôn tập.', 403)
+    if not assessment.ai_allowed:
+        raise DocumentError('AI_NOT_ALLOWED', 'Bài tập này không cho phép gợi ý bằng AI.', 403)
     question = None
     if assessment.kind == 'QUIZ':
         raw = next((q for q in assessment.questions if str(q['id']) == str(data.get('question_id'))), None)

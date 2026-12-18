@@ -314,7 +314,7 @@ def advance_summary(user, task_id, runtime=None):
             status='PENDING', lease_token=None, lease_expires_at=None)
         raise
     except Exception as error:
-        if isinstance(error, DocumentError) and error.code in ('AI_NOT_ALLOWED', 'AUTH_REQUIRED', 'NOT_FOUND'):
+        if isinstance(error, DocumentError) and error.code in ('AI_NOT_ALLOWED', 'DOCUMENT_AI_DISABLED', 'AUTH_REQUIRED', 'NOT_FOUND'):
             SummaryTask.objects.filter(pk=task.pk, lease_token=lease).update(
                 status='PENDING', lease_token=None, lease_expires_at=None)
             raise

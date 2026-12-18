@@ -41,6 +41,13 @@ export function publishDocument(documentId, versionId, published) {
   return apiRequest(`/documents/${documentId}/publication/`, { method:'PATCH',
     headers:{'Content-Type':'application/json'},body:JSON.stringify({is_published:published,...(published ? {version_id:versionId} : {})}) })
 }
+export function changeDocumentAiAccess(documentId, allowed) {
+  return apiRequest(`/documents/${documentId}/ai-access/`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ai_allowed: allowed }),
+  })
+}
+
 export function changeMaterialPolicy(documentId, materialPolicy, revision) {
   return apiRequest(`/documents/${documentId}/policy/`, {method:'PATCH',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({material_policy:materialPolicy,policy_revision:revision})})

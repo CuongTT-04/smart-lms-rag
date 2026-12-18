@@ -221,7 +221,8 @@ export default function AssessmentRunner({ path, info, onRefresh, onTestActive, 
           <p className="assessment-prewrap">{info.hint}</p>
         </div>
       )}
-      {!info.hint && !onRequestAssistance && (
+      {info.ai_allowed === false && <p className="assessment-muted">Giáo viên đã tắt gợi ý AI cho bài ôn tập này.</p>}
+      {info.ai_allowed !== false && !info.hint && !onRequestAssistance && (
         <p className="assessment-muted">Chưa có gợi ý của giáo viên cho bài ôn tập này.</p>
       )}
     </aside>}

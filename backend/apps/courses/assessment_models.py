@@ -11,6 +11,7 @@ class Assessment(models.Model):
     description = models.TextField(max_length=10000, blank=True, default='')
     kind = models.CharField(max_length=4, choices=[('QUIZ', 'Quiz'), ('TEXT', 'Tự luận/nộp file')])
     mode = models.CharField(max_length=8, choices=[('PRACTICE', 'Ôn tập'), ('TEST', 'Kiểm tra')])
+    allow_ai_hint = models.BooleanField(default=True)
     questions = models.JSONField(default=list)
     hint = models.TextField(max_length=5000, blank=True, default='')
     duration_seconds = models.PositiveIntegerField(default=1800, null=True, blank=True)
@@ -23,6 +24,10 @@ class Assessment(models.Model):
 
     class Meta:
         ordering = ['created_at', 'id']
+
+    @property
+    def ai_allowed(self):
+        return self.mode == 'PRACTICE' and self.allow_ai_hint
 
 
 class AssessmentAttempt(models.Model):

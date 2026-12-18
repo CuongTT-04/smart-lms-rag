@@ -12,7 +12,7 @@ function localInput(date) {
   return new Date(value - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 export default function AssessmentEditor({ value, onSave, onClose }) {
-  const [form, setForm] = useState(() => ({ title: '', description: '', mode: 'PRACTICE', kind: 'QUIZ', duration_seconds: 1800, hint: '', ...value, unlimited: value?.duration_seconds === null, duration_minutes: String(Math.round(((value?.duration_seconds ?? 1800) || 1800) / 60)), questions: value?.questions?.map((q) => { return { id: q.id, prompt: q.prompt, choices: q.choices, hint: q.hint || '', multiple: Boolean(q.multiple), correct_ids: correctIds(q) } }) || [blankQuestion()], due_at: localInput(value?.due_at) }))
+  const [form, setForm] = useState(() => ({ title: '', description: '', mode: 'PRACTICE', kind: 'QUIZ', duration_seconds: 1800, hint: '', ...value, ai_allowed: value?.mode === 'TEST' || value?.ai_allowed !== false, unlimited: value?.duration_seconds === null, duration_minutes: String(Math.round(((value?.duration_seconds ?? 1800) || 1800) / 60)), questions: value?.questions?.map((q) => { return { id: q.id, prompt: q.prompt, choices: q.choices, hint: q.hint || '', multiple: Boolean(q.multiple), correct_ids: correctIds(q) } }) || [blankQuestion()], due_at: localInput(value?.due_at) }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const change = (key, v) => setForm((old) => ({ ...old, [key]: v }))
@@ -25,7 +25,7 @@ export default function AssessmentEditor({ value, onSave, onClose }) {
       const minutes = Number(duration_minutes)
       if (kind === 'QUIZ' && !unlimited && (!duration_minutes.trim() || !Number.isFinite(minutes) || minutes < 1 || minutes > 240)) { setError('Thời lượng phải từ 1 đến 240 phút.'); return }
       if (kind === 'QUIZ' && questions.some((q) => !q.correct_ids.length || (!q.multiple && q.correct_ids.length !== 1))) { setError('Chọn đáp án đúng cho từng câu hỏi.'); return }
-      await onSave({ title: title.trim(), description, mode, kind, duration_seconds: unlimited ? null : Math.round(minutes * 60), hint, questions: kind === 'QUIZ' ? questions : [], due_at: new Date(due_at).toISOString() })
+      await onSave({ title: title.trim(), description, mode, kind, ai_allowed: mode === 'PRACTICE' && form.ai_allowed, duration_seconds: unlimited ? null : Math.round(minutes * 60), hint, questions: kind === 'QUIZ' ? questions : [], due_at: new Date(due_at).toISOString() })
     } catch (err) { setError(courseErrorMessage(err)) } finally { setBusy(false) }
   }}>
     {error && <StatusNotice variant="error" className="error-banner" role="alert">{error}</StatusNotice>}
@@ -35,8 +35,20 @@ export default function AssessmentEditor({ value, onSave, onClose }) {
     <label>Chế độ<CustomSelect aria-label="Chế độ" value={form.mode} disabled={busy} onChange={(e) => change('mode', e.target.value)}><option value="PRACTICE">Ôn tập</option><option value="TEST">Kiểm tra</option></CustomSelect></label>
     <label>Hạn nộp<input type="datetime-local" required value={form.due_at} disabled={busy} onChange={(e) => change('due_at', e.target.value)} /></label>
     {form.kind === 'QUIZ' && form.mode === 'PRACTICE' && <label>Thời gian làm bài<CustomSelect aria-label="Thời gian làm bài" value={form.unlimited ? 'UNLIMITED' : 'TIMED'} disabled={busy} onChange={(e) => change('unlimited', e.target.value === 'UNLIMITED')}><option value="TIMED">Có đếm giờ</option><option value="UNLIMITED">Không giới hạn thời gian</option></CustomSelect></label>}
-    {form.kind === 'QUIZ' && !(form.mode === 'PRACTICE' && form.unlimited) && <label>Thời lượng (phút)<input type="number" min={1} max={240} required value={form.duration_minutes} disabled={busy} onChange={(e) => change('duration_minutes', e.target.value)} /></label>}</div>
-    <p className="assessment-policy">{form.mode === 'TEST' ? 'Một lượt làm/nộp. Bắt buộc toàn màn hình, ghi nhận chuyển tab và thoát toàn màn hình. Giáo viên quyết định xử lý. Không hỗ trợ AI.' : 'Có thể làm lại hoặc chỉnh sửa và nộp lại trước hạn. Đồng hồ tạm dừng và bài được lưu khi rời bài hoặc ẩn tab; mở lại để tiếp tục. Hạn nộp vẫn áp dụng. Cho phép gợi ý ôn tập.'}</p>
+    {form.kind === 'QUIZ' && !(form.mode === 'PRACTICE' && form.unlimited) && <label>Thời lượng (phút)<input type="number" min={1} max={240} required value={form.duration_minutes} disabled={busy} onChange={(e) => change('duration_minutes', e.target.value)} /></label>}
+    {form.mode === 'PRACTICE' && <label>Hỗ trợ AI
+      <CustomSelect aria-label="Hỗ trợ AI" value={form.ai_allowed ? 'ALLOW' : 'DENY'} disabled={busy}
+        onChange={(e) => change('ai_allowed', e.target.value === 'ALLOW')}>
+        <option value="ALLOW">Cho phép</option>
+        <option value="DENY">Không cho phép</option>
+      </CustomSelect>
+    </label>}
+    </div>
+    <p className="assessment-policy">{form.mode === 'TEST' ? 'Một lượt làm/nộp. Bắt buộc toàn màn hình, ghi nhận chuyển tab và thoát toàn màn hình. Giáo viên quyết định xử lý. Không hỗ trợ AI.' : <>
+      Học viên có thể làm lại hoặc chỉnh sửa và nộp lại trước hạn.{' '}
+      {form.kind === 'QUIZ' && !form.unlimited && 'Khi học viên rời bài hoặc ẩn tab, hệ thống lưu bài và tạm dừng đồng hồ. Hạn nộp vẫn áp dụng. '}
+      {form.ai_allowed ? 'Học viên có thể yêu cầu Ayo gợi ý cho bài này.' : 'Ayo không gợi ý cho bài này. Học viên vẫn xem được gợi ý của giáo viên nếu có.'}
+    </>}</p>
     {form.mode === 'PRACTICE' && <label>Gợi ý ôn tập (tùy chọn)<textarea rows={2} maxLength={5000} value={form.hint} disabled={busy} onChange={(e) => change('hint', e.target.value)} /></label>}
     {form.kind === 'QUIZ' && <div className="assessment-question-editor">{form.questions.map((q, i) => <fieldset key={q.id} disabled={busy}><legend>Câu {i + 1}</legend><label>Nội dung câu hỏi<textarea required maxLength={3000} rows={2} value={q.prompt} onChange={(e) => question(i, 'prompt', e.target.value)} /></label>
       <label>Kiểu trắc nghiệm<CustomSelect aria-label={`Kiểu trắc nghiệm câu ${i+1}`} value={q.multiple ? 'MULTIPLE' : 'SINGLE'} onChange={(e) => { const multiple = e.target.value === 'MULTIPLE'; change('questions', form.questions.map((item, index) => index === i ? { ...item, multiple, correct_ids: multiple ? item.correct_ids : item.correct_ids.slice(0, 1) } : item)) }}><option value="SINGLE">Một đáp án</option><option value="MULTIPLE">Nhiều đáp án</option></CustomSelect></label><p className="assessment-muted">{q.multiple ? 'Chọn các ô vuông để đánh dấu đáp án đúng.' : 'Chọn một nút tròn để đánh dấu đáp án đúng.'}</p>

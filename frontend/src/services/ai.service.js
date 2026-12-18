@@ -41,8 +41,9 @@ export function advanceSummaryTask(id, { signal } = {}) {
 export function chatErrorMessage(error) {
   const messages = {
     TEACHER_NOT_APPROVED: 'Quyền giảng dạy chưa được duyệt hoặc đã bị thu hồi. Vui lòng kiểm tra trạng thái tài khoản.',
-    AI_NOT_ALLOWED: 'Không thể sử dụng AI trong khi làm bài kiểm tra.',
+    AI_NOT_ALLOWED: 'AI bị tắt trong bài kiểm tra hoặc khi giáo viên không cho phép gợi ý cho bài ôn tập.',
     SCOPE_CHANGED: 'Học liệu hoặc quyền truy cập đã thay đổi. Vui lòng tải lại.',
+    DOCUMENT_AI_DISABLED: 'Giáo viên đã thu hồi quyền sử dụng học liệu này của Ayo. Hãy chọn học liệu khác.',
     GENERATION_UNAVAILABLE: 'ayo chưa sẵn sàng. Vui lòng thử lại sau.',
     RETRIEVAL_UNAVAILABLE: 'Chỉ mục học liệu chưa sẵn sàng. Vui lòng liên hệ giáo viên.',
     RETRIEVAL_NOT_READY: 'Học liệu đã chọn chưa sẵn sàng cho AI. Chờ lập chỉ mục hoàn tất rồi thử lại.',

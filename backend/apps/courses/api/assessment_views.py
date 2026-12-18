@@ -272,7 +272,7 @@ class AssessmentAssistanceView(VideoAccessView):
 
     @schema(
         'Xem gợi ý ôn tập, trạng thái AI hoặc gọi gợi ý AI theo luồng /api/ai/chat/',
-        'Chỉ mở cho bài PRACTICE và bị chặn khi học viên đang làm bài TEST. Gửi rỗng (hoặc chỉ question_id) trả gợi ý giáo viên, trạng thái AI thực tế và payload chuẩn cho /api/ai/chat/; gửi kèm question hoặc hint_action ủy quyền trực tiếp sang luồng gợi ý AI của apps.ai.',
+        'Chỉ mở cho bài PRACTICE và bị chặn khi học viên đang làm bài TEST. Gửi rỗng hoặc chỉ question_id để xem gợi ý giáo viên và trạng thái AI. Khi giáo viên cho phép, gửi question hoặc hint_action để nhận gợi ý AI.',
         request=AssessmentAssistanceInput,
     )
     def post(self, request, course_id, classroom_id, session_id, assessment_id):
@@ -303,6 +303,16 @@ class AssessmentAssistanceView(VideoAccessView):
             if raw_question is None:
                 raise ValidationError('Vui lòng chọn câu hỏi thuộc bài ôn tập.')
             question_hint = raw_question.get('hint') or ''
+
+        if not obj.ai_allowed:
+            message = 'Giáo viên đã tắt gợi ý AI cho bài ôn tập này.'
+            if values.get('question') or values.get('hint_action'):
+                raise PermissionDenied(message)
+            return Response({
+                'ai_available': False, 'ai_status': 'DISABLED', 'ai_endpoint': None, 'ai_request': None,
+                'hint': obj.hint, 'message': message,
+                **({'question_hint': question_hint} if question_id else {}),
+            })
 
         ai_request = {
             'mode': 'hint',

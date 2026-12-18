@@ -36,6 +36,8 @@ class AssessmentInput(StrictRequestSerializer):
     description = serializers.CharField(max_length=10000, allow_blank=True, required=False, default='')
     kind = serializers.ChoiceField(choices=['QUIZ', 'TEXT'])
     mode = serializers.ChoiceField(choices=['PRACTICE', 'TEST'])
+    ai_allowed = serializers.BooleanField(source='allow_ai_hint', required=False,
+                                          help_text='Cho phép Ayo gợi ý trong bài ôn tập. Bài kiểm tra luôn tắt gợi ý AI.')
     questions = AssessmentQuestionInput(many=True, required=False, default=list, max_length=100)
     hint = serializers.CharField(max_length=5000, allow_blank=True, required=False, default='')
     duration_seconds = serializers.IntegerField(min_value=60, max_value=14400, required=False, default=1800, allow_null=True)

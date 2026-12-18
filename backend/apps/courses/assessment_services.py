@@ -224,7 +224,7 @@ def assessment_output(assessment, manager=False):
             'due_at': assessment.due_at, 'duration_seconds': assessment.duration_seconds, 'is_published': assessment.is_published,
             'results_published': assessment.results_published, 'solutions_published': assessment.solutions_published,
             'questions': question_output(assessment, manager), 'hint': assessment.hint if manager or assessment.mode == 'PRACTICE' else '',
-            'ai_allowed': assessment.mode == 'PRACTICE', 'locked': assessment.attempts.exists() if manager else None, 'server_now': timezone.now()}
+            'ai_allowed': assessment.ai_allowed, 'locked': assessment.attempts.exists() if manager else None, 'server_now': timezone.now()}
 
 
 def attempt_output(attempt, manager=False):

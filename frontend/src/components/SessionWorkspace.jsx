@@ -81,7 +81,7 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
     setExercise((current) => value && current?.assessment_id === value.assessment_id ? current : value)
   }, [])
   const currentAssessment = assessments.find((item) => item.id === assessmentId) || assessments[0]
-  const availableExercise = !canManage && !testSelected && section === 'assignments' && currentAssessment?.mode === 'PRACTICE' && currentAssessment.id === exercise?.assessment_id ? exercise : null
+  const availableExercise = !canManage && !testSelected && section === 'assignments' && currentAssessment?.mode === 'PRACTICE' && currentAssessment.ai_allowed !== false && currentAssessment.id === exercise?.assessment_id ? exercise : null
   const hintAvailable = !!availableExercise
   const activeAssistantKind = hintAvailable && assistantKind === 'hint' ? 'hint' : 'qa'
   const currentExercise = activeAssistantKind === 'hint' ? availableExercise : null
@@ -183,7 +183,7 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
             <CustomSelect aria-label="Kiểu trợ lý" value={activeAssistantKind} fitContent boundaryRef={assistantHeader}
               onChange={(event) => { if (event.target.value === 'qa' || hintAvailable) setAssistantKind(event.target.value) }}>
               <option value="qa">Hỏi đáp</option>
-              <option value="hint" disabled={!hintAvailable} description={!hintAvailable ? 'Chỉ khả dụng trong bài ôn tập của học viên.' : undefined}>Gợi ý ôn tập</option>
+              <option value="hint" disabled={!hintAvailable} description={!hintAvailable ? 'Chỉ khả dụng khi giáo viên cho phép AI gợi ý trong bài ôn tập.' : undefined}>Gợi ý ôn tập</option>
             </CustomSelect>
           </div>
           <AIUsageButton /></div>
@@ -200,7 +200,9 @@ export default function SessionWorkspace({ course, room, session, onBack, onSave
         </div>
       </> : <><BookOpen size={17} /><span title={active?.title || 'Chưa chọn học liệu'}>{active?.title || 'Chưa chọn học liệu'}</span></>}</div>{!testSelected && <>
         <div className="session-assistant-view" hidden={activeAssistantKind !== 'qa'} inert={activeAssistantKind !== 'qa'}>
-          <SessionAssistant visible={assistant && activeAssistantKind === 'qa'} toolbarTarget={assistantActions} documentId={active?.document_id} documentVersion={active?.published_version_id || active?.version_id} requireDocument scope={{course_id:course.id,classroom_id:room.id,session_id:session.id}} onOpenCitation={setCitation} />
+          {active?.ai_allowed === false
+            ? <p className="ai-chat-empty" role="status">Ayo không được phép sử dụng học liệu này. Hãy chọn học liệu khác để hỏi đáp hoặc tóm tắt.</p>
+            : <SessionAssistant visible={assistant && activeAssistantKind === 'qa'} toolbarTarget={assistantActions} documentId={active?.document_id} documentVersion={active?.published_version_id || active?.version_id} requireDocument scope={{course_id:course.id,classroom_id:room.id,session_id:session.id}} onOpenCitation={setCitation} />}
         </div>
         {availableExercise && <div className="session-assistant-view" hidden={activeAssistantKind !== 'hint'} inert={activeAssistantKind !== 'hint'}>
           <SessionAssistant visible={assistant && activeAssistantKind === 'hint'} scope={{course_id:course.id,classroom_id:room.id,session_id:session.id}} exercise={availableExercise} onOpenCitation={setCitation} />

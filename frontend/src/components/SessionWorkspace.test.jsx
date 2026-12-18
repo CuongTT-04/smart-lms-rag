@@ -3,15 +3,16 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import SessionWorkspace from './SessionWorkspace'
 import { updateClassroomSession } from '../services/course.service'
-import { listAssessments, getAssessment } from '../services/assessment.service'
+import { assessmentWrite, listAssessments, getAssessment } from '../services/assessment.service'
 import { sendChat } from '../services/ai.service'
 vi.mock('../services/assessment.service', async (original) => ({
-  ...await original(), listAssessments: vi.fn(async () => []), getAssessment: vi.fn(),
+  ...await original(), listAssessments: vi.fn(async () => []), getAssessment: vi.fn(), assessmentWrite: vi.fn(),
 }))
 vi.mock('../services/ai.service', async (original) => ({ ...await original(), sendChat: vi.fn() }))
 beforeEach(() => {
   listAssessments.mockReset().mockResolvedValue([])
   getAssessment.mockReset()
+  assessmentWrite.mockReset()
   sendChat.mockReset()
 })
 
@@ -113,6 +114,27 @@ it('uses the same session layout for students without teacher management actions
   expect(screen.getByRole('complementary', { name: 'Trợ lý Ayo — Bạn đồng hành học tập' })).toBeVisible()
 })
 
+
+it.each(['TEXT','QUIZ'])('keeps teacher hints and disables Ayo hints when the teacher opts out (%s)', async (kind) => {
+  const practice = { id:'no-ai', title:'Ôn tập cá nhân', mode:'PRACTICE', kind,
+    ai_allowed:false, hint:'Ôn lại chương 1', due_at:'2099-01-01T00:00:00Z', server_now:new Date().toISOString(),
+    duration_seconds:null, attempts:[], questions:kind === 'QUIZ' ? [{id:'q1',prompt:'Câu hỏi',choices:[],hint:'Đọc trang 5'}] : [] }
+  listAssessments.mockResolvedValue([practice])
+  getAssessment.mockResolvedValue(practice)
+  assessmentWrite.mockResolvedValueOnce({id:'attempt',number:1,status:'DRAFT',answers:{},text:'',server_now:practice.server_now})
+  render(<SessionWorkspace canManage={false} course={{id:'c1'}} room={{id:'r1'}}
+    session={{id:'no-ai-'+kind,title:'Buổi học',is_draft:false}} />)
+  await userEvent.click(screen.getByRole('button',{name:'Bài tập',exact:true}))
+  expect(await screen.findByText('Ôn lại chương 1')).toBeVisible()
+  expect(screen.getByText(/Giáo viên đã tắt gợi ý AI/)).toBeVisible()
+  await userEvent.click(screen.getByRole('button',{name:'Bắt đầu làm bài'}))
+  expect(await screen.findByRole('button',{name:'Nộp bài'})).toBeVisible()
+  if (kind === 'QUIZ') expect(screen.getByText('Đọc trang 5')).toBeVisible()
+  expect(screen.queryByRole('button',{name:'Gợi ý bằng AI'})).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button',{name:'Trợ lý Ayo'}))
+  await userEvent.click(screen.getByRole('combobox',{name:'Kiểu trợ lý'}))
+  expect(screen.getByRole('option',{name:'Gợi ý ôn tập'})).toHaveAttribute('aria-disabled','true')
+})
 
 it.each(['TEXT','QUIZ'])('selects assistant type only inside student practice and preserves its draft (%s)', async (kind) => {
   const practice = { id:'type-practice', title:'Bài ôn tập nhiều ý', mode:'PRACTICE', kind,

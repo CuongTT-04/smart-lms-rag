@@ -206,9 +206,9 @@ export default function CourseDocuments({ courseId, classroomId, sessionId, canM
     {!(workspace && !canManage) && <div className="materials-list">{(workspace ? documents.filter((document) => document.document_id === currentDocument?.document_id) : documents).map((document) => <article key={document.document_id} className="material-row">
       <h3>{document.title}</h3><p>{document.file_name || ''}{document.file_type ? ` · ${document.file_type}` : ''}{document.page_count ? ` · ${document.page_count} ${document.file_type === 'PPTX' ? 'slide' : 'trang'}` : ''}{document.ocr_used ? ' · Đã OCR' : ''}</p>
       <div className="material-status-line"><strong role="status">{LABELS[document.extraction_status] || 'Chưa xử lý'}</strong>{canManage && ['EXTRACTED','READY'].includes(document.extraction_status) && <button className="outline-button" type="button" disabled={pending || loading} onClick={() => inspect(document)}>Kiểm tra trích xuất</button>}</div>
-      {document.rag_ready && <p role="status">Sẵn sàng cho trợ lý AI</p>}
-      {document.extraction_status === 'EXTRACTED' && ['NOT_STARTED', 'QUEUED', 'RUNNING'].includes(document.indexing_status) && <p role="status">Đang chuẩn bị học liệu cho trợ lý AI…</p>}
-      {document.indexing_status === 'FAILED' && <p role="status">Chưa thể chuẩn bị học liệu cho trợ lý AI. Bản xem PDF vẫn sử dụng được.</p>}
+      {document.ai_allowed !== false && document.rag_ready && <p role="status">Sẵn sàng cho trợ lý AI</p>}
+      {document.ai_allowed !== false && document.extraction_status === 'EXTRACTED' && ['NOT_STARTED', 'QUEUED', 'RUNNING'].includes(document.indexing_status) && <p role="status">Đang chuẩn bị học liệu cho trợ lý AI…</p>}
+      {document.ai_allowed !== false && document.indexing_status === 'FAILED' && <p role="status">Chưa thể chuẩn bị học liệu cho trợ lý AI. Bản xem PDF vẫn sử dụng được.</p>}
       {canManage && document.indexing_status === 'FAILED' && <button className="outline-button" type="button" disabled={pending || loading} onClick={() => retry(document)}>Chuẩn bị lại cho AI</button>}
       {document.error_code && <p>{ERRORS[document.error_code] || 'Không thể trích xuất tài liệu.'}</p>}
       {canManage && document.extraction_status === 'FAILED' && <button className="outline-button" type="button" disabled={pending || loading} onClick={() => retry(document)}>Thử xử lý lại</button>}

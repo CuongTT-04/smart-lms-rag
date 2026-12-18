@@ -53,6 +53,15 @@ class MaterialAccessTests(TestCase):
     def policy(self,value,revision=1):
         return self.client.patch(self.base+"policy/",{"material_policy":value,"policy_revision":revision},content_type="application/json")
 
+    def test_revoking_ai_keeps_protected_pdf_available(self):
+        self.prepare()
+        self.assertEqual(self.publish().status_code, 200)
+        response = self.client.patch(self.base+'ai-access/', {'ai_allowed': False}, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.login("student", "Student123!")
+        self.assertEqual(self.client.get(self.base+'view/').status_code, 200)
+        self.assertEqual(self.client.get(self.base+'download/').status_code, 403)
+
     def test_worker_creates_watermark_without_changing_original_or_extraction(self):
         self.prepare()
         self.assertEqual(self.version.watermark_status,"READY")

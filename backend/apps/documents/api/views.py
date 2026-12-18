@@ -33,7 +33,7 @@ def operation_payload(op):
 
 
 def material_payload(document):
-    return {"document_id":str(document.pk),"is_published":document.is_published,
+    return {"document_id":str(document.pk),"is_published":document.is_published,"ai_allowed":document.ai_allowed,
             "published_version_id":str(document.published_version_id) if document.published_version_id else None,
             "material_policy":document.material_policy,"policy_revision":document.policy_revision}
 
@@ -251,6 +251,22 @@ class DocumentPublicationView(DocumentAPIView):
         if set(request.data)-{"is_published","version_id"}:raise DocumentError("INVALID_PUBLICATION","Unknown publication fields.",400)
         document=set_publication(request.user,document,request.data.get("is_published"),request.data.get("version_id"))
         return Response(material_payload(document))
+
+
+class DocumentAIAccessView(DocumentAPIView):
+    @extend_schema(tags=["Documents"], summary="Cho phép hoặc thu hồi quyền sử dụng học liệu của Ayo",
+                   request={"type": "object", "required": ["ai_allowed"], "additionalProperties": False,
+                            "properties": {"ai_allowed": {"type": "boolean"}}},
+                   responses={200: OpenApiTypes.OBJECT})
+    @transaction.atomic
+    def patch(self, request, document_id):
+        document = self.document(request, document_id, manage=True)
+        if (not isinstance(request.data, dict) or set(request.data) != {"ai_allowed"}
+                or type(request.data["ai_allowed"]) is not bool):
+            raise DocumentError("INVALID_POLICY", "Provide ai_allowed as boolean.", 400)
+        document.ai_allowed = request.data["ai_allowed"]
+        document.save(update_fields=["ai_allowed", "updated_at"])
+        return Response({"document_id": str(document.pk), "ai_allowed": document.ai_allowed})
 
 
 class DocumentPolicyView(DocumentAPIView):

@@ -1,7 +1,7 @@
 import StatusNotice from '../StatusNotice'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACCEPTED_MATERIAL_INPUT, isSupportedMaterialFile } from '../../utils/materialFiles'
-import { publishDocument, changeMaterialPolicy, removeDocument, replaceDocument, materialPdf } from '../../services/document.service'
+import { publishDocument, changeDocumentAiAccess, changeMaterialPolicy, removeDocument, replaceDocument, materialPdf } from '../../services/document.service'
 import PdfViewer from './PdfViewer'
 import FilePicker from '../FilePicker'
 import MaterialRemoveDialog from './MaterialRemoveDialog'
@@ -23,6 +23,7 @@ export default function MaterialActions({ document,canManage=false,onUpdated,onR
   const ready=['EXTRACTED','READY'].includes(document.extraction_status) && document.watermark_status==='READY'
   const currentPublished=document.is_published && (!document.published_version_id || document.published_version_id===document.version_id)
   const canDownload=canManage || (document.is_published && !protectedMaterial)
+  const aiAllowed = document.ai_allowed !== false
   async function act(task,removed=false) {
     if (locked.current) return
     locked.current=true
@@ -63,6 +64,12 @@ export default function MaterialActions({ document,canManage=false,onUpdated,onR
   const downloadLabel = document.file_type && document.file_type !== 'PDF' ? `Tải ${document.file_type}` : 'Tải PDF'
   if (downloadOnly) return canDownload ? <div className="material-controls"><button type="button" className="outline-button" disabled={pending} onClick={download}>{downloadLabel}</button>{error && <StatusNotice variant="error" role="alert">{error}</StatusNotice>}</div> : null
   return <div className="material-controls">
+    {!aiAllowed && <p role="status">Đã thu hồi quyền sử dụng học liệu của trợ lý AI.</p>}
+    {canManage && <button type="button" className="outline-button material-ai-access" disabled={pending}
+      title={aiAllowed ? 'Thu hồi quyền sử dụng học liệu này của Ayo' : 'Cho phép Ayo sử dụng học liệu này'}
+      onClick={() => act(() => changeDocumentAiAccess(document.document_id, !aiAllowed))}>
+      {aiAllowed ? 'Thu hồi quyền AI' : 'Cho phép AI'}
+    </button>}
     <p>{document.is_published ? 'Đã công bố' : 'Chưa công bố'} · {protectedMaterial ? 'Bảo vệ: bản xem có watermark, không cho tải bản sạch' : 'Công khai học liệu: người có quyền khóa học được xem/tải bản sạch'}</p>
     <div className="material-actions">
       {(document.is_published || (canManage && ready)) && <button type="button" className="outline-button" disabled={pending} onClick={()=>onView ? onView() : setView(!view)}>Xem PDF</button>}
