@@ -81,7 +81,10 @@ export default function RegisterPage() {
     {created ? <div className="auth-result" role="status">
       <CheckCircle2 size={40} aria-hidden="true" />
       <h2>Đăng ký thành công</h2>
-      <p>{created.role === 'TEACHER' ? 'Tài khoản giáo viên đã được tạo. Hãy đăng nhập để xác minh email và theo dõi trạng thái xét duyệt giảng dạy.' : 'Tài khoản học viên của bạn đã sẵn sàng. Hãy đăng nhập để bắt đầu.'}</p>
+      {created.verification_email_sent
+        ? <p>Đã gửi thư xác minh đến <strong>{created.email}</strong>. Hãy mở liên kết trong thư để xác minh email.</p>
+        : <p>Chưa gửi được thư xác minh. {created.role === 'TEACHER' ? 'Bạn có thể gửi lại sau khi đăng nhập.' : 'Bạn vẫn có thể đăng nhập để học.'}</p>}
+      {created.role === 'TEACHER' && <p>Đăng nhập để theo dõi trạng thái xét duyệt giảng dạy.</p>}
       <a className="primary-button" href={loginHref}>Đăng nhập ngay<ArrowRight size={19} aria-hidden="true" /></a>
     </div> : <>
       <form ref={form} className="login-form register-form" onSubmit={submit} noValidate aria-busy={pending}>

@@ -82,9 +82,9 @@ describe('JWT authentication', () => {
   })
 
   it('registers with the chosen role and does not establish a login session', async () => {
-    fetch.mockResolvedValueOnce(json({ user: { ...user, role: 'TEACHER' } }, 201))
+    fetch.mockResolvedValueOnce(json({ user: { ...user, role: 'TEACHER' }, verification_email_sent: true }, 201))
     const payload = { username: ' teacher ', email: ' teacher@example.com ', full_name: ' Giáo viên ', role: 'TEACHER', password: ' secret ', password_confirm: ' secret ' }
-    expect((await registerAccount(payload)).role).toBe('TEACHER')
+    expect(await registerAccount(payload)).toMatchObject({ role: 'TEACHER', verification_email_sent: true })
     expect(fetch).toHaveBeenCalledWith('/api/users/register/', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ ...payload, username: 'teacher', email: 'teacher@example.com', full_name: 'Giáo viên' }),
     }))

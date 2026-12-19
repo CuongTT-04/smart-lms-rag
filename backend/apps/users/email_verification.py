@@ -116,15 +116,20 @@ def send_email_verification(*, actor):
 
     link = build_verification_url(raw_token)
     try:
-        send_mail(
-            "OHAYO - Verify your email address",
-            f"Verify your OHAYO email address using this link:\n{link}\n\n"
-            f"This link expires in {timeout_seconds // 3600} hours and can only be used once.\n"
-            "If you did not request this email, you can safely ignore it.",
+        delivered = send_mail(
+            "OHAYO - Xác minh địa chỉ email của bạn",
+            "Chào bạn,\n\n"
+            "Để xác minh địa chỉ email cho tài khoản OHAYO, hãy mở liên kết dưới đây "
+            "và nhấn “Xác minh email”.\n\n"
+            f"{link}\n\n"
+            f"Liên kết có hiệu lực trong {timeout_seconds // 3600} giờ và chỉ dùng được một lần.\n"
+            "Nếu bạn không yêu cầu xác minh email, bạn có thể bỏ qua thư này.",
             settings.DEFAULT_FROM_EMAIL,
             [target_email],
             fail_silently=False,
         )
+        if delivered != 1:
+            raise EmailVerificationDeliveryError()
     except Exception as exc:
         # Never log raw verification tokens or leak SMTP secrets; keep any previous working link valid.
         EmailVerificationToken.objects.filter(pk=new_token.pk, used_at__isnull=True).update(invalidated_at=timezone.now())

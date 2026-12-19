@@ -62,7 +62,7 @@ describe('registration and password recovery', () => {
   })
 
   it.each([['Học viên', 'STUDENT'], ['Giáo viên', 'TEACHER']])('registers a %s without extra profile data or automatic login', async (label, role) => {
-    registerAccount.mockResolvedValueOnce({ role })
+    registerAccount.mockResolvedValueOnce({ role, email: 'anh@example.com', verification_email_sent: true })
     render(<RegisterPage />)
     await fillRegistration(label)
     if (role === 'TEACHER') {
@@ -72,6 +72,7 @@ describe('registration and password recovery', () => {
     }
     await userEvent.click(screen.getByRole('button', { name: 'Đăng ký', exact: true }))
     expect(await screen.findByRole('heading', { name: 'Đăng ký thành công' })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Đã gửi thư xác minh đến anh@example.com')
     expect(registerAccount).toHaveBeenCalledWith({
       full_name: 'Nguyễn Minh Anh', username: 'minhanh', email: 'anh@example.com',
       role, password: 'Ohayo-Secure-839!', password_confirm: 'Ohayo-Secure-839!',
@@ -116,6 +117,7 @@ describe('registration and password recovery', () => {
     expect(screen.getByRole('button', { name: 'Đang tạo tài khoản' })).toBeDisabled()
     resolve({ role: 'STUDENT' })
     await screen.findByText('Đăng ký thành công')
+    expect(screen.getByRole('status')).toHaveTextContent('Chưa gửi được thư xác minh')
   })
 
   it('rejects password mismatch before calling registration API', async () => {

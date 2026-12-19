@@ -42,10 +42,10 @@ function publicPost(path, data) {
 }
 
 export async function registerAccount(data) {
-  const { user } = await publicPost('/users/register/', {
+  const { user, verification_email_sent } = await publicPost('/users/register/', {
     ...data, username: data.username.trim(), email: data.email.trim(), full_name: data.full_name.trim(),
   })
-  return user
+  return { ...user, verification_email_sent }
 }
 
 export function requestPasswordReset(email) {

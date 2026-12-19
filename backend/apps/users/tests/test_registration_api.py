@@ -1,8 +1,9 @@
 from unittest.mock import patch
 
 from django.conf import settings
+from django.core import mail
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -28,6 +29,35 @@ class RegistrationAPITests(TestCase):
 
     def register(self, **changes):
         return self.client.post(self.url, {**self.payload, **changes}, format="json")
+
+    @override_settings(EMAIL_VERIFICATION_URL="http://localhost:5174/verify-email")
+    def test_registration_sends_one_verification_only_for_new_accounts(self):
+        response = self.register()
+        self.assertTrue(response.json()["verification_email_sent"])
+        self.assertNotIn("token=", response.content.decode())
+        self.assertFalse(User.objects.get().email_verified)
+        self.assertEqual(self.register().status_code, 400)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["new.student@example.com"])
+        self.assertEqual(mail.outbox[0].subject, "OHAYO - Xác minh địa chỉ email của bạn")
+        self.assertIn("nhấn “Xác minh email”", mail.outbox[0].body)
+        self.assertIn("24 giờ và chỉ dùng được một lần", mail.outbox[0].body)
+        self.assertIn("http://localhost:5174/verify-email?token=", mail.outbox[0].body)
+
+    @patch("apps.users.email_verification.send_mail", return_value=0)
+    def test_mail_failure_keeps_account_and_invalidates_unsent_link(self, send):
+        from apps.users.models import EmailVerificationToken
+        response = self.register()
+        self.assertEqual(response.status_code, 201)
+        self.assertFalse(response.json()["verification_email_sent"])
+        self.assertFalse(User.objects.get().email_verified)
+        self.assertIsNotNone(EmailVerificationToken.objects.get().invalidated_at)
+
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
+    def test_console_does_not_claim_delivery_or_log_a_token_on_registration(self):
+        with patch("apps.users.email_verification.send_mail") as send:
+            self.assertFalse(self.register().json()["verification_email_sent"])
+            send.assert_not_called()
 
     def test_registration_creates_complete_student_and_supports_jwt_login(self):
         response = self.register()
@@ -72,6 +102,8 @@ class RegistrationAPITests(TestCase):
         self.assertEqual(response.status_code, 201, response.content)
         user = User.objects.get(username="new_student")
         self.assertEqual(response.json()["user"]["role"], "TEACHER")
+        self.assertTrue(response.json()["verification_email_sent"])
+        self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(user.teacher_profile.bio, "Python instructor")
         self.assertEqual(user.teacher_profile.specialization, "Python")
         self.assertFalse(StudentProfile.objects.filter(user=user).exists())

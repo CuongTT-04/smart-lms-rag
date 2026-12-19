@@ -247,6 +247,10 @@ class CurrentUserSerializer(serializers.Serializer):
     user = UserSerializer(read_only=True)
 
 
+class RegistrationResponseSerializer(CurrentUserSerializer):
+    verification_email_sent = serializers.BooleanField(read_only=True)
+
+
 class UserUpdateResponseSerializer(CurrentUserSerializer):
     requires_login = serializers.BooleanField(read_only=True)
 

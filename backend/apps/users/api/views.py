@@ -36,7 +36,7 @@ from common.schema import EMAIL_VERIFICATION_BAD_REQUEST
 
 from .serializers import (
     CurrentUserSerializer, LoginResponseSerializer, LoginSerializer,
-    RegistrationSerializer, SessionResponseSerializer, TokenRefreshResponseSerializer, UserSerializer,
+    RegistrationSerializer, RegistrationResponseSerializer, SessionResponseSerializer, TokenRefreshResponseSerializer, UserSerializer,
     PasswordResetRequestSerializer, PasswordResetConfirmSerializer,
     PasswordResetResponseSerializer,
     UserUpdateSerializer, UserUpdateResponseSerializer,
@@ -160,7 +160,7 @@ class RegisterView(APIView):
         operation_id="users_register", tags=["Authentication"], summary='Đăng ký tài khoản học viên hoặc giáo viên',
         description='Tạo tài khoản học viên hoặc giáo viên. Chọn vai trò, nhập thông tin và xác nhận mật khẩu; sau đó đăng nhập để sử dụng.',
         request=RegistrationSerializer, auth=[],
-        responses={201: CurrentUserSerializer, 400: REGISTER_BAD_REQUEST},
+        responses={201: RegistrationResponseSerializer, 400: REGISTER_BAD_REQUEST},
     )
     def post(self, request):
         serializer = RegistrationSerializer(data=request.data)
@@ -176,7 +176,21 @@ class RegisterView(APIView):
             ).exists():
                 raise ValidationError({"detail": "Username or email is already registered."}) from error
             raise
-        return Response({"user": UserSerializer(user).data}, status=status.HTTP_201_CREATED)
+        # Registration has committed. A delivery failure must not prompt a duplicate signup.
+        sent = False
+        if settings.EMAIL_BACKEND not in (
+            "django.core.mail.backends.console.EmailBackend",
+            "django.core.mail.backends.dummy.EmailBackend",
+        ):
+            try:
+                result = send_email_verification(actor=user)
+                sent = not result["already_verified"]
+            except (EmailVerificationDeliveryError, EmailVerificationRateLimited, DjangoValidationError):
+                pass
+        return Response(
+            {"user": UserSerializer(user).data, "verification_email_sent": sent},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 @method_decorator(never_cache, name="dispatch")
