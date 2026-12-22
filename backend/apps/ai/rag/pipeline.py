@@ -108,6 +108,22 @@ class RAGPipeline:
             prepared, memory = prepare_conversation_prompt(question=question.strip(), mode=mode, contexts=evidence,
                 exercise=exercise, config=config, provider=self.provider, history=history, repair_format=repair_format,
                 repair_feedback=repair_feedback, repair_reason=repair_reason, selection_only=selection_only)
+            if mode == 'qa':
+                from .slide_answers import slide_answer
+                from .conversation import validate_answer_body, validate_inline_citations
+                from .guardrails import check_output_policy
+                turns = history[-memory['turns_used']:] if memory['turns_used'] else []
+                extract = slide_answer(question, prepared.contexts, turns)
+                if extract:
+                    status, answer, refs, mapping = parse_answer(
+                        extract, prepared.contexts, reject_cjk_output=config.reject_cjk_output)
+                    validate_inline_citations(answer)
+                    validate_answer_body(answer)
+                    check_output_policy(answer, [page.text for page in prepared.contexts])
+                    return GenerationResult(status, answer, refs, None, GenerationTrace(
+                        tuple(page.source_id for page in prepared.contexts), prepared.dropped_source_ids,
+                        prepared.prompt_sha256, config.fingerprint(), prepared.input_tokens, mapping,
+                        perf_counter() - started, False, 'source_selected_extract', memory))
         options={'timeout_seconds':remaining_seconds} if remaining_seconds is not None else {}
         if repair_format:
             import inspect
